@@ -46,6 +46,7 @@ h1{margin:0;flex:1;font-size:22px;font-weight:600;line-height:1.05}
 <button class="rond" id="coupe" aria-label="Classement et défis" hidden><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.500 3.300 5M17 6h3c0 3-1 4.500-3.300 5M12 14v4M8 20h8"/></svg></button>
 <button class="rond" id="aide" aria-label="Règles et nouvelle partie"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
 </header>
+<button id="bande" aria-label="Joueurs de la partie en direct" hidden></button>
 
 <style>
 #maison{position:relative;flex:0 1 auto;width:100%;aspect-ratio:194/119;max-height:28%;min-height:150px;filter:none}
@@ -311,16 +312,16 @@ function rendu(){
  LIGNES.forEach((l,i)=>{const z=S.lignes[i],e=$('et'+i);for(const x of'psx')e.classList.toggle(x,z===x)});
  OBJ.forEach(o=>{const p=S.pos[o.id]||0;o.seg.forEach((_,i)=>majTrait(o.id,i,i<p?1:0));$('o-'+o.id).classList.toggle('fini',fini(o.id));$('o-'+o.id).classList.toggle('suivant',o.id===prochain()&&!S.fin)});
  PIECES.forEach((p,i)=>$('mur'+i).setAttribute('fill-opacity',p.o.every(fini)?1:.25));
- DE.forEach((e,i)=>{const x=S.des[i];e.classList.toggle('pret',!x&&!occupe&&!S.fin);e.classList.toggle('pris',!!x&&x.u);e.classList.toggle('choisi',pose&&S.sel===i);e.classList.toggle('attend',pose&&S.sel!==i&&!x.u);
+ DE.forEach((e,i)=>{const x=S.des[i];e.classList.toggle('pret',!x&&!occupe&&!S.fin&&!S.salon);e.classList.toggle('pris',!!x&&x.u);e.classList.toggle('choisi',pose&&S.sel===i);e.classList.toggle('attend',pose&&S.sel!==i&&!x.u);
   e.setAttribute('aria-label',x?(x.u?'Dé déjà joué':`Choisir le dé ${x.v+x.d}`):'Lancer les deux dés');e.setAttribute('aria-pressed',pose&&S.sel===i)});
  const v=D?D.v+D.d:0,peut=d=>pose&&v+d>=1&&v+d<=6&&libre()+Math.abs(D.d)>=Math.abs(D.d+d);
  $('moins').disabled=!peut(-1);$('plus').disabled=!peut(1);
- const L=!S.des.length&&!occupe;$('lancer').style.display=L?'':'none';$('lancer').textContent=S.fin?'Rejouer':'Lancer';$('jeter').style.display=S.pluie||L?'none':'';$('jeter').disabled=!pose||S.ann;
- $('retour').hidden=!retour||occupe;
+ const L=!S.des.length&&!occupe&&(!S.salon||S.fin);$('lancer').style.display=L?'':'none';$('lancer').textContent=S.fin?'Rejouer':'Lancer';$('jeter').style.display=S.pluie||L?'none':'';$('jeter').disabled=!pose||S.ann;
+ $('retour').hidden=!retour||occupe||!!S.salon&&!S.des.length;
  const gagne=i=>i<3?i<S.anu:i-3<S.chats;let util=S.anu+S.chats-libre();
  $('coussins').innerHTML=S.pluie?'<span>Sans coussins, il pleut</span>':[0,1,2,3,4].map(i=>{const g=gagne(i),u=g&&util-->0;return`<svg viewBox="-21 -15 42 30" class="${g?u?'use':'':'clos'}"><path class="c" d="M-18-12Q0-9 18-12Q15 0 18 12Q0 9-18 12Q-15 0-18-12Z"/>${g?u?'<path d="M-9-7L9 7M-9 7L9-7"/>':'':i>2?`<path class="chat" d="${CHAT}" transform="scale(2.700)" style="stroke-width:.5"/>`:''}</svg>`}).join('');
  $('coussins').setAttribute('aria-label',S.pluie?'Partie sans coussins':`Coussins disponibles : ${libre()}. À gagner en annulant : ${3-S.anu}`);
- if(!occupe&&!S.fin&&!S.file.length)dire(pose?(!n?`Pose ton ${v} où tu veux`:S.fait.length?`Pose ton ${v}, mais pas à côté du ${S.g[S.fait[0]]}`:S.ann?`Pose ton ${v} dans un nuage jaune`:`Pose ton ${v}, ou choisis l'autre dé`):n?'À toi de lancer':'Touche les dés pour commencer');
+ if(!occupe&&!S.fin&&!S.file.length)dire(pose?(!n?`Pose ton ${v} où tu veux`:S.fait.length?`Pose ton ${v}, mais pas à côté du ${S.g[S.fait[0]]}`:S.ann?`Pose ton ${v} dans un nuage jaune`:`Pose ton ${v}, ou choisis l'autre dé`):S.salon?DN.attente():n?'À toi de lancer':'Touche les dés pour commencer');
 }
 
 /* ---------- effets ---------- */
@@ -335,7 +336,7 @@ const cadre=o=>{const[x,y,w,h]=O[o].box,W=Math.max((w+18),(h+16)*194/119,54),H=W
 
 /* ---------- jeu ---------- */
 async function lancer(){
- if(occupe||S.des.length||S.fin||S.file.length)return;
+ if(occupe||S.des.length||S.fin||S.file.length||S.salon&&S.n>=DN.tour())return;
  occupe=true;retour=null;const vs=lancerDe(S.t,S.n);rendu();dire('Les dés roulent…');
  [.32,.41,.62,.7,.84,.93,1.05].forEach(t=>note(180+Math.random()*140,.05,'square',.045,t));vibre([0,320,20,70,20,200,15]);
  if(!calme.matches){const V=window.VITE||1;
@@ -422,13 +423,13 @@ async function termine(){
  const deja=S.vue;S.vue=true;sauve();DN.nouvelleFin=()=>!deja;DN.surFin?.();$('fin').showModal();accord([523,659,784,1047,1319]);
  if(!calme.matches){[...$('ech').children].forEach((e,i)=>e.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:260,delay:200+i*200,fill:'backwards'}));eclats($('tf'),24)}
 }
-function recommence(pluie,t){S=neuf(pluie,t);occupe=false;retour=null;vue=[...VUE];$('mv').setAttribute('viewBox',VUE.join(' '));$('crayon').setAttribute('opacity',0);document.body.classList.remove('trace');CELLS.forEach(k=>$('n'+k).classList.remove('dore','rose'));sauve();rendu()}
+function recommence(pluie,t,salon){if(!salon)DN.sortie?.();S=neuf(pluie,t);S.salon=salon||null;occupe=false;retour=null;vue=[...VUE];$('mv').setAttribute('viewBox',VUE.join(' '));$('crayon').setAttribute('opacity',0);document.body.classList.remove('trace');CELLS.forEach(k=>$('n'+k).classList.remove('dore','rose'));sauve();rendu()}
 
 /* ---------- commandes ---------- */
 const actif=(e,sel,fn)=>{const x=e.target.closest(sel);if(x)fn(x)};
 const clavier=(el,sel,fn)=>{el.addEventListener('click',e=>actif(e,sel,fn));el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();actif(e,sel,fn)}})};
 clavier($('cv'),'.nu',e=>poser(+e.dataset.k));
-DE.forEach((e,i)=>e.addEventListener('click',()=>touche(i)));$('jeter').addEventListener('click',jeter);$('lancer').addEventListener('click',()=>S.fin?recommence(S.pluie):lancer());
+DE.forEach((e,i)=>e.addEventListener('click',()=>touche(i)));$('jeter').addEventListener('click',jeter);$('lancer').addEventListener('click',()=>S.fin?(S.salon?termine():recommence(S.pluie)):lancer());
 $('moins').addEventListener('click',()=>ajuste(-1));$('plus').addEventListener('click',()=>ajuste(1));
 $('retour').addEventListener('click',()=>{if(!retour||occupe)return;S=JSON.parse(retour);retour=null;S.des.forEach((x,i)=>tourne(i,x.v+x.d,0,300));sauve();rendu()});
 const majSon=()=>{$('son').classList.toggle('off',!son);$('son').setAttribute('aria-pressed',son)};
@@ -437,14 +438,14 @@ const ouvre=()=>{const vide=!Object.keys(S.g).length;$('mpluie').checked=S.pluie
 $('aide').addEventListener('click',()=>{if(!occupe)ouvre()});
 $('go').addEventListener('click',()=>{$('regles').close();if(!Object.keys(S.g).length&&!S.des.length)recommence($('mpluie').checked)});
 $('neuf').addEventListener('click',()=>{$('regles').close();recommence($('mpluie').checked)});
-$('encore').addEventListener('click',()=>{$('fin').close();recommence(S.pluie)});
+$('encore').addEventListener('click',()=>{if(S.salon&&DN.revanche)return DN.revanche();$('fin').close();recommence(S.pluie)});
 $('voir').addEventListener('click',()=>{$('fin').close();dire('Partie terminée')});
 const rep=[20,60,100,140,180,220,260].map((x,i)=>i%3?point(x,15,4.500):soleil(x,15,5.500)).join('');$('d1').innerHTML=rep;$('d2').innerHTML=rep;
 
-const DN={tirage:()=>S.t,enCours:()=>!S.fin&&Object.keys(S.g).length>0,jouer:t=>{premier=false;recommence(t[0]==='p',t)}};
+const DN={tirage:()=>S.t,enCours:()=>!S.fin&&Object.keys(S.g).length>0,jouer:t=>{premier=false;recommence(t[0]==='p',t)},salon:()=>S.salon,direct:(c,t)=>{premier=false;recommence(false,t,c)},pas:()=>({fait:S.des.length?S.n-1:S.n,total:compte().t,remplis:Object.keys(S.g).length,fini:S.fin}),libre:()=>!occupe&&!S.des.length&&!S.fin&&!S.file.length,n:()=>S.n,lancer,rendu,detache:()=>{S.salon=null;sauve();rendu()},tour:()=>0,attente:()=>'Connexion à la partie…'};
 window.DNJEU={$,DN,lire,ecrire,compte};
 majSon();[0,1].forEach(i=>tourne(i,S.des[i]?S.des[i].v+S.des[i].d:[5,3][i],0,1));rendu();
-if(premier&&!/^#[sp][a-z0-9]{8}$/.test(location.hash))ouvre();
+if(premier&&!/^#([sp][a-z0-9]{8}|direct-[A-Za-z]{4})$/.test(location.hash))ouvre();
 if(S.file.length)suite();else if(S.fin)dire('Partie terminée');
 }
 </script>
@@ -464,12 +465,19 @@ if(S.file.length)suite();else if(S.fin)dire('Partie terminée');
 .choixl{display:flex;gap:6px;margin:0 0 8px}.choixl button{flex:1;min-height:44px;border-radius:14px;background:#e9eef2;font-weight:600}.choixl [aria-pressed=true]{background:var(--ink);color:#fff}
 .err{color:#a92c1a;font-weight:600;min-height:1.4em}
 #codeperso{display:block;padding:10px;border-radius:12px;background:#efe6ff;font:600 20px ui-monospace,Menlo,monospace;text-align:center;user-select:all;-webkit-user-select:all}
+#bande{position:relative;flex:none;display:flex;gap:6px;width:100%;min-height:34px;align-items:center;overflow-x:auto;scrollbar-width:none}
+#bande span{flex:none;display:flex;gap:6px;align-items:center;height:30px;padding:0 11px;border-radius:15px;background:#fffdf7cc;font-size:14px;font-weight:600}
+#bande .moi{background:#fff0b8}#bande .parti{opacity:.5}
+#bande i{width:9px;height:9px;border-radius:50%;border:2px solid var(--ink)}#bande .pret i{background:#4fa564}
+#codesalon{display:block;margin:0 0 12px;padding:8px;border-radius:16px;background:#efe6ff;font-size:44px;font-weight:600;letter-spacing:10px;text-align:center;line-height:1.2}
+#direct .gros{margin-top:8px}
 #relever{margin-bottom:18px}
 #finligne{margin:0 0 8px}
 </style>
 <dialog id="salon" aria-labelledby="ts">
-<h2 id="ts">Classement</h2>
+<h2 id="ts">Jouer ensemble</h2>
 <div id="sdefi" hidden><p id="tdefi"></p><ol class="rangs" id="rdefi"></ol><button class="gros" id="relever">Relever le défi</button></div>
+<div id="slive"><h3>Jouer en direct</h3><p>Les dés roulent en même temps pour tout le monde, jusqu'à 8 joueurs.</p><button class="gros" id="creer" style="margin:0 0 10px">Créer une partie</button><form id="frejoindre"><label for="codeami">Ou rejoins un ami avec son code</label><input id="codeami" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"><button class="moyen">Rejoindre</button></form></div>
 <div id="sinscr"><form id="finscr"><label for="blaze">Choisis ton pseudo</label><input id="blaze" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="2 à 16 caractères"><button class="moyen">Valider</button></form>
 <button class="lien" id="deja">J'ai déjà un pseudo</button>
 <form id="freprise" hidden><label for="blaze2">Ton pseudo et ton code secret</label><input id="blaze2" maxlength="16" autocomplete="off" placeholder="Pseudo"><input id="secret" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX"><button class="moyen">Retrouver</button></form></div>
@@ -478,12 +486,22 @@ if(S.file.length)suite();else if(S.fin)dire('Partie terminée');
 <div id="smoi" hidden><h3>Mon pseudo</h3><p>Tu joues sous le nom de <b id="monpseudo"></b>. Note ce code pour le retrouver sur un autre téléphone, et ne le donne à personne :</p><code id="codeperso"></code></div>
 <div class="bas"><button class="gros clair" id="fermes">Fermer</button></div>
 </dialog>
+<dialog id="direct" aria-labelledby="td">
+<h2 id="td">Partie en direct</h2>
+<div id="dcode"><p>Donne ce code à tes amis, ou envoie-leur le lien :</p><b id="codesalon"></b></div>
+<ol class="rangs" id="rdirect"></ol>
+<p id="ddit" role="status"></p><p class="err" id="errd" role="alert"></p>
+<button class="gros" id="dpartage" style="background:#6a2cc4">Envoyer le lien</button>
+<button class="gros" id="dgo">Commencer</button>
+<button class="gros clair" id="dferme">Retour au jeu</button>
+<button class="lien" id="dquitte">Quitter la partie en direct</button>
+</dialog>
 <script>
 /* Partie en ligne : pseudos, classement et défis. Sans config.js rempli, le jeu marche seul. */
 {
 const {$,DN,lire,ecrire,compte}=window.DNJEU;
 const C=window.DN_CONFIG||{},URL_=(C.url||'').trim().replace(/\/+(rest\/v1\/?)?$/,''),CLE=(C.cle||'').trim();
-const MSG={PSEUDO_PRIS:'Ce pseudo est déjà pris.',PSEUDO_INVALIDE:'Il faut 2 à 16 caractères, sans < > & ni guillemets.',CODE_FAUX:'Ce pseudo et ce code ne vont pas ensemble.',TROP_DE_PARTIES:"Trop de parties aujourd'hui, reviens demain.",RESEAU:'Connexion impossible pour le moment. Ton jeu continue de marcher.'};
+const MSG={PSEUDO_PRIS:'Ce pseudo est déjà pris.',PSEUDO_INVALIDE:'Il faut 2 à 16 caractères, sans < > & ni guillemets.',CODE_FAUX:'Ce pseudo et ce code ne vont pas ensemble.',TROP_DE_PARTIES:"Trop de parties aujourd'hui, reviens demain.",SALON_INCONNU:"Cette partie n'existe pas ou n'existe plus.",SALON_PLEIN:'Cette partie a déjà 8 joueurs.',PAS_HOTE:"C'est l'hôte qui lance la partie.",RESEAU:'Connexion impossible pour le moment. Ton jeu continue de marcher.'};
 async function appel(f,corps={}){
  const h={apikey:CLE,'Content-Type':'application/json'};if(CLE.startsWith('eyJ'))h.Authorization='Bearer '+CLE;
  let r;try{r=await fetch(`${URL_}/rest/v1/rpc/dn_${f}`,{method:'POST',headers:h,body:JSON.stringify(corps),signal:AbortSignal.timeout?.(12000)})}catch{throw Error('RESEAU')}
@@ -494,7 +512,7 @@ const pareil=p=>moi&&p.toLowerCase()===moi.pseudo.toLowerCase();
 function liste(ol,l,note,vide){ol.replaceChildren(...(l.length?l.map((x,i)=>{const li=document.createElement('li');if(pareil(x.pseudo))li.className='moi';const d=document.createElement('span');d.append(txt('span',x.pseudo),txt('small',note(x)));li.append(txt('span',i+1),d,txt('b',x.total??x.record));return li}):[txt('p',vide)]))}
 const detail=x=>`${x.objets} objet${x.objets>1?'s':''}, ${x.pieces} pièce${x.pieces>1?'s':''}, ${x.coussins} coussin${x.coussins>1?'s':''}`;
 const erreur=e=>{$('errs').textContent=e?MSG[e.message]||MSG.RESEAU:''};
-function identite(){$('sinscr').hidden=!!moi;$('smoi').hidden=!moi;if(moi){$('monpseudo').textContent=moi.pseudo;$('codeperso').textContent=moi.code}}
+function identite(){$('sinscr').hidden=!!moi;$('slive').hidden=!moi||!!invite;$('smoi').hidden=!moi;if(moi){$('monpseudo').textContent=moi.pseudo;$('codeperso').textContent=moi.code}}
 async function classement(){$('csol').setAttribute('aria-pressed',!vuPluie);$('cplu').setAttribute('aria-pressed',vuPluie);$('rcl').replaceChildren(txt('p','Chargement…'));
  try{liste($('rcl'),await appel('classement',{p_pluie:vuPluie}),x=>`${x.parties} partie${x.parties>1?'s':''}, moyenne ${String(x.moyenne).replace('.',',')}`,'Personne pour le moment. La première place est à prendre.');}catch(e){$('rcl').replaceChildren(txt('p',MSG[e.message]))}}
 /* parties finies en attente d'envoi (hors ligne ou pas encore inscrit) */
@@ -502,16 +520,45 @@ const attente=()=>lire('attente')||[];
 async function envoyer(){if(!moi)return;for(const p of attente()){let rejet=false;
  try{const r=await appel('envoyer',{p_pseudo:moi.pseudo,p_code:moi.code,p_tirage:p.t,p_objets:p.o,p_pieces:p.p,p_coussins:p.c});p.compte=r.compte}catch(e){if(e.message!=='TROP_DE_PARTIES')throw e;rejet=true}
  ecrire('attente',attente().filter(x=>x.t!==p.t));if(rejet)throw Error('TROP_DE_PARTIES');if(!p.compte)ecrire('rejouee',p.t)}}
-async function inscrit(j){moi=j;ecrire('moi',moi);identite();erreur();try{await envoyer()}catch(e){erreur(e)}}
-function ouvre(){erreur();identite();$('sdefi').hidden=!invite;$('ts').textContent=invite?'On te lance un défi':'Classement';if(!$('salon').open)$('salon').showModal();$('salon').scrollTop=0;classement();if(invite)defi()}
+async function inscrit(j){moi=j;ecrire('moi',moi);identite();erreur();try{await envoyer()}catch(e){erreur(e)}if(veut)entre('salon_rejoindre',{p_salon:veut})}
+function ouvre(){erreur();identite();$('sdefi').hidden=!invite;$('ts').textContent=invite?'On te lance un défi':veut&&!moi?'On t\'attend pour jouer':'Jouer ensemble';if(!$('salon').open)$('salon').showModal();$('salon').scrollTop=0;classement();if(invite)defi()}
 async function defi(){$('tdefi').textContent=`${invite[0]==='p'?'Dimanche de pluie. ':''}Tu vas jouer exactement les mêmes lancers de dés. Seule ta première partie compte.${DN.enCours()?' Ta partie en cours sera remplacée.':''}`;
  $('rdefi').replaceChildren(txt('p','Chargement…'));try{const l=await appel('defi',{p_tirage:invite});liste($('rdefi'),l,detail,'Personne n\'a encore fini ce défi.');$('relever').textContent=l.some(x=>pareil(x.pseudo))?'Rejouer pour le plaisir':'Relever le défi'}catch(e){$('rdefi').replaceChildren(txt('p',MSG[e.message]))}}
 const lienDefi=t=>location.href.split('#')[0]+'#'+t;
 async function partager(t,b){const c=compte(),texte=`J'ai fait ${c.t} points à Dimanche nuageux. Tu fais mieux avec les mêmes dés ?`,url=lienDefi(t);
  if(navigator.share){try{await navigator.share({title:'Dimanche nuageux',text:texte,url});return}catch(e){if(e.name==='AbortError')return}}
  try{await navigator.clipboard.writeText(texte+' '+url);b.textContent='Lien copié, colle-le dans un message'}catch{$('lienb').textContent=url;$('lienb').hidden=false}}
+/* ---- partie en direct ---- */
+let salon=null,suit=0,veut=null;
+const cle=()=>({p_pseudo:moi.pseudo,p_code:moi.code}),autres=l=>l.filter(x=>x.la&&!x.pret&&!pareil(x.pseudo)).map(x=>x.pseudo);
+DN.tour=()=>salon?.etat==='jeu'&&salon.tirage===DN.tirage()?salon.tour:0;
+DN.attente=()=>{if(!salon)return'Connexion à la partie…';const a=autres(salon.joueurs);return a.length?`En attente de ${a.length>2?a.length+' joueurs':a.join(' et ')}`:'Les dés arrivent…'};
+function bande(){const b=$('bande');b.hidden=!salon;if(!salon)return;b.replaceChildren(...salon.joueurs.map(x=>{const e=txt('span',''),c=[pareil(x.pseudo)&&'moi',!x.la&&'parti',salon.etat==='jeu'&&x.pret&&'pret'].filter(Boolean);e.className=c.join(' ');e.append(document.createElement('i'),`${x.pseudo} ${x.total}`);return e}))}
+const etatJ=x=>!x.la?'Absent pour le moment':salon.etat==='attente'?(x.pseudo===salon.hote?'Hôte de la partie':'Prêt à jouer'):x.fini?'A terminé':`${x.remplis} nuages sur 28`;
+function vueDirect(){if(!salon)return;const h=pareil(salon.hote),n=salon.joueurs.length,a=salon.etat;$('td').textContent=a==='attente'?'On attend du monde':a==='jeu'?'Partie en direct':'Résultat';$('codesalon').textContent=salon.code;$('dcode').hidden=$('dpartage').hidden=a==='jeu';
+ liste($('rdirect'),salon.joueurs,etatJ,'');const hl=salon.joueurs.find(x=>x.pseudo===salon.hote)?.la;$('dgo').hidden=a==='jeu'||a==='attente'&&!h&&hl;$('dgo').textContent=a==='fini'?'Revanche':'Commencer';$('dgo').disabled=n<2;$('dgo').style.opacity=n<2?.45:1;
+ $('ddit').textContent=a==='attente'?(n<2?"Il faut au moins 2 joueurs pour commencer.":h||!hl?'Tout le monde est là ? Tu peux commencer.':`${salon.hote} va lancer la partie.`):''}
+function finDirect(){const z=$('finligne');let ol=$('rfin');if(!ol){z.replaceChildren();const p=txt('p','');p.id='pfin';ol=document.createElement('ol');ol.className='rangs';ol.id='rfin';const q=txt('button','Quitter la partie en direct','lien');q.onclick=()=>{$('fin').close();sortir()};z.append(p,ol,q)}
+ const reste=salon?.etat==='jeu',j=salon?.joueurs||[];$('pfin').textContent=reste?'Les autres finissent leur partie…':j.length>1&&j[0].total===j[1].total?'Égalité en tête !':j.length?`${j[0].pseudo} gagne la partie !`:'';if(salon)liste(ol,j,etatJ,'');$('encore').textContent='Revanche';$('encore').disabled=reste;$('encore').style.opacity=reste?.45:1}
+function recu(e){salon=e;ecrire('salon',e.code);
+ if(e.etat==='jeu'&&(DN.salon()!==e.code||DN.tirage()!==e.tirage)){document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('finligne').replaceChildren();DN.direct(e.code,e.tirage)}
+ bande();if($('direct').open)vueDirect();if($('fin').open&&DN.salon())finDirect();
+ if(DN.salon()&&DN.libre()){if(DN.n()<DN.tour()&&!document.querySelector('dialog[open]'))DN.lancer();else DN.rendu()}}
+async function battre(){clearTimeout(suit);const s=salon;if(!s||!moi)return;const p=DN.salon()===s.code?DN.pas():{fait:0,total:0,remplis:0,fini:false};
+ try{const e=await appel('salon_sync',{...cle(),p_salon:s.code,p_tirage:DN.salon()===s.code?DN.tirage():'',p_fait:p.fait,p_total:p.total,p_remplis:p.remplis,p_fini:p.fini});if(salon?.code===s.code)recu(e)}
+ catch(x){if(x.message==='SALON_INCONNU'&&salon?.code===s.code){oublie();DN.detache()}}
+ clearTimeout(suit);if(salon)suit=setTimeout(battre,window.POULS||(salon.etat==='jeu'?1300:2200))}
+function oublie(){salon=null;clearTimeout(suit);ecrire('salon',null);bande();$('encore').textContent='Rejouer';$('encore').disabled=false;$('encore').style.opacity=1}
+async function sortir(){if(!salon)return;const c=salon.code;oublie();if($('direct').open)$('direct').close();if(DN.salon())DN.detache();appel('salon_quitter',{...cle(),p_salon:c}).catch(()=>{})}
+DN.sortie=()=>{if(salon&&DN.salon())sortir()};
+function montre(){erreurD();vueDirect();document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('direct').showModal()}
+const erreurD=e=>{$('errd').textContent=e?MSG[e.message]||MSG.RESEAU:''};
+async function entre(f,corps){erreur();const vieux=salon?.code;try{const e=await appel(f,{...cle(),...corps});if(vieux&&vieux!==e.code)await sortir();veut=null;recu(e);if(e.etat!=='jeu')montre();battre()}catch(x){if(!$('salon').open)ouvre();erreur(x)}}
+async function relance(){if(!salon)return;try{recu(await appel('salon_lancer',{...cle(),p_salon:salon.code}));battre()}catch(x){erreurD(x);if($('fin').open)$('pfin').textContent=MSG[x.message]||MSG.RESEAU}}
+DN.revanche=relance;
+
 /* fenêtre de fin de partie */
-async function fin(){const z=$('finligne');z.replaceChildren();const t=DN.tirage(),info=txt('p',''),ol=document.createElement('ol');ol.className='rangs';z.append(info,ol);
+async function fin(){if(DN.salon()){finDirect();battre();envoyer().catch(()=>{});return}const z=$('finligne');z.replaceChildren();const t=DN.tirage(),info=txt('p',''),ol=document.createElement('ol');ol.className='rangs';z.append(info,ol);
  const b=txt('button','Défier un ami avec les mêmes dés','gros'),l=txt('p','');l.id='lienb';l.hidden=true;l.style.userSelect='all';b.style.background='#6a2cc4';b.onclick=()=>partager(t,b);z.append(b,l);
  if(!moi){info.textContent='Choisis un pseudo pour entrer au classement :';const f=document.createElement('form'),i=document.createElement('input'),v=txt('button','Valider','moyen');i.id='blaze3';i.maxLength=16;i.autocomplete='off';i.setAttribute('aria-label','Ton pseudo');i.placeholder='Ton pseudo';f.append(i,v);info.after(f);
   f.onsubmit=async e=>{e.preventDefault();try{await inscrit(await appel('inscrire',{p_pseudo:i.value}));fin()}catch(x){info.textContent=MSG[x.message]||MSG.RESEAU}};return}
@@ -520,15 +567,23 @@ async function fin(){const z=$('finligne');z.replaceChildren();const t=DN.tirage
 if(URL_&&CLE&&!CLE.startsWith('sb_secret_')){
  document.body.classList.add('enligne');$('rangson').hidden=false;$('rangson').append($('son'));$('coupe').hidden=false;
  DN.surFin=()=>{const c=compte(),t=DN.tirage();if(DN.nouvelleFin()){const a=attente().filter(x=>x.t!==t);a.push({t,o:c.o,p:c.p,c:c.c});ecrire('attente',a.slice(-30))}fin()};
- $('coupe').onclick=()=>{invite=null;ouvre()};
+ $('coupe').onclick=()=>{invite=null;ouvre()};$('bande').onclick=montre;
+ $('creer').onclick=()=>entre('salon_creer',{});$('frejoindre').onsubmit=e=>{e.preventDefault();entre('salon_rejoindre',{p_salon:$('codeami').value})};
+ $('dgo').onclick=relance;$('dferme').onclick=()=>{$('direct').close();if(salon)battre()};$('dquitte').onclick=sortir;
+ $('dpartage').onclick=async()=>{const url=lienDefi('direct-'+salon.code),texte=`Rejoins ma partie de Dimanche nuageux, code ${salon.code} :`;if(navigator.share){try{await navigator.share({title:'Dimanche nuageux',text:texte,url});return}catch(e){if(e.name==='AbortError')return}}try{await navigator.clipboard.writeText(texte+' '+url);$('dpartage').textContent='Lien copié, colle-le dans un message'}catch{$('ddit').textContent=url}};
+ addEventListener('visibilitychange',()=>{if(!document.hidden&&salon)battre()});
+ for(const d of['direct','regles','salon'])$(d).addEventListener('close',()=>{if(salon)battre()});
  $('fermes').onclick=()=>$('salon').close();
  $('finscr').onsubmit=async e=>{e.preventDefault();erreur();try{await inscrit(await appel('inscrire',{p_pseudo:$('blaze').value}));classement()}catch(x){erreur(x)}};
  $('deja').onclick=()=>{$('freprise').hidden=false;$('deja').hidden=true;$('blaze2').focus()};
  $('freprise').onsubmit=async e=>{e.preventDefault();erreur();try{const c=$('secret').value.trim().toUpperCase(),j=await appel('reprendre',{p_pseudo:$('blaze2').value,p_code:c});await inscrit({pseudo:j.pseudo,code:c});classement()}catch(x){erreur(x)}};
  $('csol').onclick=()=>{vuPluie=false;classement()};$('cplu').onclick=()=>{vuPluie=true;classement()};
  $('relever').onclick=()=>{const t=invite;invite=null;history.replaceState(null,'',location.pathname+location.search);$('salon').close();DN.jouer(t)};
- const lien=()=>{const h=location.hash.slice(1);if(/^[sp][a-z0-9]{8}$/.test(h)){invite=h;document.querySelectorAll('dialog[open]').forEach(d=>d.close());ouvre()}};
+ const lien=()=>{const h=location.hash.slice(1);if(/^[sp][a-z0-9]{8}$/.test(h)){invite=h;document.querySelectorAll('dialog[open]').forEach(d=>d.close());ouvre()}
+  else if(/^direct-[A-Za-z]{4}$/.test(h)){veut=h.slice(7).toUpperCase();history.replaceState(null,'',location.pathname+location.search);if(moi)entre('salon_rejoindre',{p_salon:veut});else{document.querySelectorAll('dialog[open]').forEach(d=>d.close());ouvre()}}};
  addEventListener('hashchange',lien);lien();
+ if(!veut&&moi&&lire('salon'))appel('salon_rejoindre',{...cle(),p_salon:lire('salon')}).then(e=>{if(e.etat==='jeu'||DN.salon()){recu(e);battre()}else if(e.etat==='attente'){recu(e);montre();battre()}else oublie()}).catch(x=>{if(x.message==='SALON_INCONNU'){ecrire('salon',null);if(DN.salon())DN.detache()}});
+ else if(!veut&&DN.salon())DN.detache();
  envoyer().catch(()=>{});
 }else if(CLE.startsWith('sb_secret_'))console.error('config.js contient une clé secrète : mets la clé sb_publishable_ à la place.');
 }
