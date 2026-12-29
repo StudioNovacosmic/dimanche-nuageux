@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Dimanche nuageux</title>
+<meta name="claude:search" content="Jeu de dés en solo pour téléphone. On lance deux dés violets translucides en 3D, on pose les chiffres dans des nuages, et chaque ligne remplie dessine en animation, l'un après l'autre, les objets d'un petit appartement. Le ciel passe du matin au soir pendant la partie. Aussi : roll and write, jeu de nuages, points et soleils à relier.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<meta name="theme-color" content="#bfe6f5">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#1f2a44;--sun:#ffc53d;--red:#d9412b;--paper:#fffdf7;--sky:#bfe6f5}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:var(--sky);color:var(--ink);font:500 16px/1.4 Fredoka,"Trebuchet MS",sans-serif;overflow-x:clip;transition:background-color 1.2s;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,[role=button]:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:14px}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:379px){h1{font-size:19px!important}}
+</style>
+</head>
+<body>
+<style>
+main{position:relative;height:100%;min-height:540px;max-width:500px;margin:auto;padding:8px 12px 10px;display:flex;flex-direction:column;gap:6px;user-select:none;-webkit-user-select:none}
+#astre{position:fixed;left:0;top:0;width:150px;height:150px;margin:-75px;border-radius:50%;background:#ffe08a;transition:transform 1.4s,background-color 1.4s;pointer-events:none}
+#pluie{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#pluie i{position:absolute;top:-30px;width:2px;height:20px;border-radius:2px;background:#4f7fa6;opacity:.45;animation:goutte 1.1s linear infinite}
+@keyframes goutte{to{transform:translateY(110vh)}}
+header{position:relative;display:flex;align-items:center;gap:8px;height:44px;flex:none}
+h1{margin:0;flex:1;font-size:22px;font-weight:600;line-height:1.05}
+#score{display:flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:18px;background:var(--ink);color:#fff;font-weight:600}
+.rond{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.rond[hidden]{display:none}
+.rond svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#son.off .on{display:none}#son:not(.off) .non{display:none}
+</style>
+<div id="astre" aria-hidden="true"></div><div id="pluie" aria-hidden="true"></div>
+<main>
+<header>
+<h1>Dimanche nuageux</h1>
+<div id="score"><span id="pts">0</span> pt</div>
+<button class="rond" id="son" aria-label="Couper ou remettre le son"><svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/><path class="on" d="M15.500 9.500c1.300 1.500 1.300 3.500 0 5M18 7c3 3 3 7 0 10"/><path class="non" d="M16 10l4 4M20 10l-4 4"/></svg></button>
+<button class="rond" id="coupe" aria-label="Classement et défis" hidden><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.500 3.300 5M17 6h3c0 3-1 4.500-3.300 5M12 14v4M8 20h8"/></svg></button>
+<button class="rond" id="aide" aria-label="Règles et nouvelle partie"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+</header>
+
+<style>
+#maison{position:relative;flex:0 1 auto;width:100%;aspect-ratio:194/119;max-height:28%;min-height:150px;filter:none}
+#maison svg{width:100%;height:100%;border-radius:18px}
+#maison text{font-weight:600;font-size:5.6px;fill:var(--ink)}
+.mur{transition:fill .9s}
+.meuble *{stroke:var(--ink);stroke-width:.55;stroke-linecap:round;stroke-linejoin:round}
+.guide{fill:none;stroke:#6b7488;stroke-width:.45;stroke-dasharray:.8 1.1}
+.plein{opacity:0;transition:opacity .7s}
+.trait{fill:none;stroke:var(--ink);stroke-width:1.15;stroke-linecap:round;stroke-linejoin:round}
+.det{fill:none;stroke:var(--ink);stroke-width:.5;stroke-linecap:round;stroke-linejoin:round}
+.fini .plein{opacity:1}.fini .rep{opacity:0}.rep{transition:opacity .5s}
+.hit{fill:#fff;opacity:0}
+.suivant .hit{fill:var(--sun);animation:appel 1.4s ease-in-out infinite alternate;opacity:.4}
+.trace .hit{animation:none;opacity:0}
+@keyframes appel{from{opacity:.2}to{opacity:.5}}
+.pop{animation:pop .6s;transform-box:fill-box;transform-origin:center}
+@keyframes pop{40%{transform:scale(1.18) rotate(-4deg)}70%{transform:scale(.95) rotate(2deg)}}
+#dit{position:relative;flex:none;min-height:44px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+#msg{grid-column:2;text-align:center;font-size:17px;font-weight:600;line-height:1.25;text-wrap:balance}
+#msg.flash{animation:flash .45s}
+@keyframes flash{from{transform:scale(.8);opacity:.2}60%{transform:scale(1.07)}}
+</style>
+<div id="maison"><svg id="mv" viewBox="8 24 194 119" role="group" aria-label="L'appartement et ses 12 objets à dessiner"></svg></div>
+<div id="dit"><div id="msg" role="status" aria-live="polite">Touche les dés pour commencer</div><button class="rond" id="retour" aria-label="Annuler la dernière action" hidden><svg viewBox="0 0 24 24"><path d="M9 7L4.500 11.500L9 16M5 11.500h9a5 5 0 0 1 0 10h-2"/></svg></button></div>
+
+<style>
+#ciel{position:relative;flex:1 1 0;min-height:195px;transition:opacity .4s}
+#ciel svg{width:100%;height:100%;overflow:visible}
+.fil{stroke:var(--ink);stroke-opacity:.35;stroke-width:2;fill:none}
+.nu path{fill:#fff;stroke:var(--ink);stroke-width:1;transition:fill .4s;vector-effect:none}
+.nu,.nu g{transform-box:fill-box;transform-origin:center}
+.nu text{font-size:23px;font-weight:600;text-anchor:middle;fill:var(--ink)}
+.pose .nu{opacity:.62}.pose .nu.ok,.pose .nu.mis{opacity:1}
+.pose .nu.ok{cursor:pointer}.pose .nu.ok .co{fill:#fff0b8}
+.pose .nu.ok g{animation:flotte 1s ease-in-out infinite alternate}
+@keyframes flotte{from{transform:scale(.94)}to{transform:scale(1.05)}}
+.nu.saute g{animation:saute .45s}
+@keyframes saute{40%{transform:translateY(-9px) scale(1.1)}75%{transform:translateY(2px) scale(.97)}}
+.nu.c0 .co{fill:#d9c4ff}
+.nu.dore .co{fill:var(--sun)}.nu.rose .co{fill:#ffc9bd}
+.nu.non g{animation:non .4s}
+@keyframes non{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+.et rect{fill:#fff;stroke:var(--ink);stroke-width:1}.et .s,.et .p{transition:opacity .4s}
+.et.p .s,.et.s .p,.et.x .s,.et.x .p{opacity:.15}.et.p rect,.et.s rect{fill:var(--sun)}
+.et .croix{display:none}.et.x .croix{display:block}
+.et.pop{animation:pop .6s;transform-box:fill-box;transform-origin:center}
+.trace #ciel{opacity:.35}
+#ciel svg text{pointer-events:none}
+</style>
+<div id="ciel"><svg id="cv" viewBox="0 0 364 320" role="group" aria-label="Les 28 nuages"></svg></div>
+
+<style>
+#quai{position:relative;flex:none;display:grid;grid-template-columns:1fr 84px 84px 1fr;align-items:center;gap:0 6px;padding:4px 12px 4px;border-radius:26px;background:var(--paper);box-shadow:0 5px 0 #1f2a4433}
+.adj{height:54px;border-radius:18px;background:var(--ink);color:#fff;font-size:21px;font-weight:600;transition:opacity .2s,transform .1s}
+.adj:active{transform:scale(.94)}
+.adj:disabled{background:#e6e4dc;color:#696f80;cursor:default}
+.de{position:relative;width:84px;height:82px;display:grid;place-items:center;perspective:420px;transition:opacity .35s,transform .25s}
+.ombre{position:absolute;bottom:3px;width:52px;height:10px;border-radius:50%;background:#7b3fd04d}
+.saut,.ombre{pointer-events:none}
+.saut,.pose3{display:block;transform-style:preserve-3d}
+.pose3{transform:rotateX(-18deg) rotateY(-20deg)}
+.cube{display:block;position:relative;width:48px;height:48px;transform-style:preserve-3d}
+.face{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:6px;border-radius:9px;background:linear-gradient(135deg,#a574f0b3,#7434cfc4);border:1.5px solid #d9c2ffcc}
+.face i{width:9px;height:9px;border-radius:50%;background:#fff;place-self:center}
+.de.pret .saut{animation:invite 1.5s ease-in-out infinite}
+#de1.pret .saut{animation-delay:.12s}
+@keyframes invite{0%,60%,100%{transform:translateY(0)}75%{transform:translateY(-9px) rotate(-5deg)}88%{transform:translateY(0) rotate(4deg)}}
+.de.choisi .ombre{bottom:0;width:60px;height:7px;border-radius:4px;background:var(--sun);box-shadow:0 0 0 1.5px var(--ink)}
+.de.choisi{transform:translateY(-3px)}
+.de.attend{opacity:.8}.de.pris{opacity:.16;transform:scale(.8)}
+#jeter{min-height:44px;padding:0 4px 0 10px;font-size:15px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+#lancer{min-height:44px;margin-left:8px;padding:0 20px;border-radius:22px;background:#6a2cc4;color:#fff;font-size:17px;font-weight:600}
+#lancer:active{transform:scale(.95)}
+#jeter:disabled{color:#696f80;text-decoration:none;cursor:default}
+#rang{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:4px;height:44px}
+#coussins{display:flex;gap:2px;align-items:center}
+#coussins svg{width:34px;height:25px;overflow:visible;transition:opacity .3s}
+#coussins path{fill:#7cc7c3;stroke:var(--ink);stroke-width:1.2}
+#coussins .use{opacity:.3}#coussins .use path{fill:#fff}
+#coussins .clos .c{fill:none;stroke-dasharray:3 3}
+#coussins .chat{fill:#f49a45;stroke-width:.9}
+#retour[hidden]{display:none}
+.vol{position:fixed;left:0;top:0;z-index:5;pointer-events:none;width:44px;height:44px;margin:-22px;display:grid;place-items:center;font-size:30px;font-weight:600;border-radius:50%;background:var(--sun)}
+.eclat{position:fixed;left:0;top:0;z-index:5;pointer-events:none;width:10px;height:10px;margin:-5px;border-radius:50%}
+</style>
+<section id="quai" aria-label="Dés et coussins">
+<button class="adj" id="moins" aria-label="Utiliser un coussin pour retirer 1">−1</button>
+<button class="de" id="de0"><span class="ombre"></span><span class="saut"><span class="pose3"><span class="cube"></span></span></span></button>
+<button class="de" id="de1"><span class="ombre"></span><span class="saut"><span class="pose3"><span class="cube"></span></span></span></button>
+<button class="adj" id="plus" aria-label="Utiliser un coussin pour ajouter 1">+1</button>
+<div id="rang"><div id="coussins" role="img"></div><button id="jeter" aria-label="Annuler le dé choisi">Annuler ce dé</button><button id="lancer">Lancer</button></div>
+</section>
+</main>
+
+<style>
+dialog{width:min(440px,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;border:0;border-radius:28px;padding:22px 20px;background:var(--paper);color:var(--ink);font-weight:400}
+dialog::backdrop{background:#1f2a4499}
+dialog[open]{animation:monte .35s cubic-bezier(.2,1.3,.5,1)}
+@keyframes monte{from{transform:translateY(40px);opacity:0}}
+dialog h2{margin:0 0 12px;font-size:32px;line-height:1.05;font-weight:600}
+dialog p{margin:0 0 12px}dialog b{font-weight:600}
+.gros{display:block;width:100%;min-height:52px;border-radius:18px;background:var(--ink);color:#fff;font-size:18px;font-weight:600;margin-top:10px}
+.bas{position:sticky;bottom:-22px;margin:0 -20px -22px;padding:2px 20px 18px;background:var(--paper)}
+.gros.clair{background:#e9eef2;color:var(--ink)}
+.demo{display:grid;grid-template-columns:96px 1fr;gap:4px 14px;align-items:center;margin:0 0 14px}
+.demo strong{font-size:22px;font-weight:600;letter-spacing:5px}
+.demo svg{grid-column:1/-1;width:100%;height:30px}
+.demo .av{stroke:var(--ink);stroke-width:5;stroke-linecap:round;stroke-dasharray:240;animation:av 2.4s linear infinite}
+.demo .lent{animation-name:avl}
+@keyframes av{0%{stroke-dashoffset:240}45%,100%{stroke-dashoffset:0}}
+@keyframes avl{0%{stroke-dashoffset:240}15%,30%{stroke-dashoffset:200}45%,60%{stroke-dashoffset:160}75%,100%{stroke-dashoffset:120}}
+.pluiebt{display:flex;gap:12px;align-items:center;min-height:48px;margin:4px 0;font-weight:500}
+.pluiebt[hidden]{display:none}
+.pluiebt input{width:26px;height:26px;accent-color:var(--ink);flex:none}
+.compte{display:grid;grid-template-columns:1fr auto;gap:4px 0;font-size:18px;margin-bottom:14px}
+.compte span:nth-child(even){font-weight:600;text-align:right}
+.compte .tot{border-top:2px solid var(--ink);padding-top:6px;font-size:22px;font-weight:600}
+.ech{display:flex;gap:4px;margin:0 0 12px}.ech i{flex:1;height:14px;border-radius:7px;background:#e3e6ea;transform-origin:left}.ech .la{background:var(--sun)}
+</style>
+<dialog id="regles" aria-labelledby="tr">
+<h2 id="tr">Remplis le ciel, dessine la maison</h2>
+<p><b>Lance les deux dés</b>, choisis-en un, puis touche un nuage jaune pour y poser son chiffre. Fais pareil avec l'autre.</p>
+<p><b>Où poser ?</b> À côté de n'importe quel nuage déjà rempli. Mais les deux chiffres d'un même lancer ne doivent pas se toucher : si tu poses un 6, le 4 va ailleurs.</p>
+<p><b>Une ligne ou une colonne est remplie ?</b> Elle donne un trait par nuage. Les objets se dessinent à la suite, pièce par pièce, de la fenêtre au cactus. Le prochain est éclairé en jaune.</p>
+<div class="demo"><strong>4261</strong><span>Tous différents : on avance de point en point.</span><svg viewBox="0 0 280 30"><path d="M20 15H260" stroke="#8a93a6" stroke-width="2" stroke-dasharray="3 6"/><path class="av lent" d="M20 15H260"/><g id="d1"></g></svg></div>
+<div class="demo"><strong>345</strong><span>Une suite, dans un sens ou dans l'autre : on file de soleil en soleil.</span><svg viewBox="0 0 280 30"><path d="M20 15H260" stroke="#8a93a6" stroke-width="2" stroke-dasharray="3 6"/><path class="av" d="M20 15H260"/><g id="d2"></g></svg></div>
+<div class="demo"><strong>4242</strong><span>Un chiffre en double : la ligne ne donne rien.</span></div>
+<p><b>Un dé ne te plaît pas ? Annule-le,</b> autant de fois que tu veux dans la partie, un seul par lancer. Les 3 premières annulations te font gagner un coussin, et chaque tête de chat aussi. Un coussin sert une fois, pour faire +1 ou −1 sur un dé. Sans coussin, pas de +1 ni de −1.</p>
+<p><b>À la fin</b>, quand les 28 nuages sont pleins : 1 point par objet fini, par pièce complète et par coussin restant.</p>
+<div class="pluiebt" id="rangson" hidden><span style="flex:1">Son</span></div>
+<label class="pluiebt" for="mpluie"><input type="checkbox" id="mpluie"><span>Dimanche de pluie : plus difficile, sans coussins ni chats</span></label>
+<div class="bas"><button class="gros" id="go">Jouer</button><button class="gros clair" id="neuf">Recommencer une partie</button></div>
+</dialog>
+<dialog id="fin" aria-labelledby="tf">
+<h2 id="tf"></h2>
+<div class="ech" id="ech" aria-hidden="true"></div>
+<div class="compte" id="compte"></div>
+<p id="rec"></p>
+<div id="finligne"></div>
+<button class="gros" id="encore">Rejouer</button>
+<button class="gros clair" id="voir">Regarder l'appartement</button>
+</dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg';
+const calme=matchMedia('(prefers-reduced-motion: reduce)');
+const finie=(a,ms)=>Promise.race([a.finished.catch(()=>{}),new Promise(r=>setTimeout(r,ms+300))]);
+const wait=ms=>new Promise(r=>setTimeout(r,calme.matches?Math.min(ms,60):ms/(window.VITE||1)));
+
+/* ---------- données ---------- */
+const OBJ=[
+{"id": "fenetre", "nom": "La fenêtre", "c": "#8fd3f5", "d": "M32.00 37.00L44.00 37.00L44.00 56.00L32.00 56.00L20.00 56.00L20.00 37.00L32.00 37.00Z", "seg": ["M32.00 37.00L44.00 37.00", "M44.00 37.00L44.00 56.00", "M44.00 56.00L32.00 56.00", "M32.00 56.00L20.00 56.00", "M20.00 56.00L20.00 37.00", "M20.00 37.00L32.00 37.00"], "pts": [[32, 37], [44, 37], [44, 56], [32, 56], [20, 56], [20, 37]], "box": [20, 37, 24, 19], "det": "<path d=\"M32 40.500V52.500M23.500 46.500H40.500\"/>"},
+{"id": "lampe", "nom": "La lampe", "c": "#ffc53d", "d": "M62.00 49.50L67.00 49.50L71.00 59.50L64.80 59.50L67.50 68.50L56.50 68.50L59.20 59.50L53.00 59.50L57.00 49.50L62.00 49.50Z", "seg": ["M62.00 49.50L67.00 49.50", "M67.00 49.50L71.00 59.50", "M71.00 59.50L64.80 59.50", "M64.80 59.50L67.50 68.50", "M67.50 68.50L56.50 68.50", "M56.50 68.50L59.20 59.50", "M59.20 59.50L53.00 59.50", "M53.00 59.50L57.00 49.50", "M57.00 49.50L62.00 49.50"], "pts": [[62, 49.5], [67, 49.5], [71, 59.5], [64.8, 59.5], [67.5, 68.5], [56.5, 68.5], [59.2, 59.5], [53, 59.5], [57, 49.5]], "box": [53, 49.5, 18, 19.0], "det": ""},
+{"id": "ordi", "nom": "L'ordinateur", "c": "#9fb0d0", "d": "M97.00 50.00L106.00 50.00L106.00 60.00L111.00 64.00L102.00 64.00L92.00 64.00L83.00 64.00L88.00 60.00L88.00 50.00L97.00 50.00Z", "seg": ["M97.00 50.00L106.00 50.00", "M106.00 50.00L106.00 60.00", "M106.00 60.00L111.00 64.00", "M111.00 64.00L102.00 64.00", "M102.00 64.00L92.00 64.00", "M92.00 64.00L83.00 64.00", "M83.00 64.00L88.00 60.00", "M88.00 60.00L88.00 50.00", "M88.00 50.00L97.00 50.00"], "pts": [[97, 50], [106, 50], [106, 60], [111, 64], [102, 64], [92, 64], [83, 64], [88, 60], [88, 50]], "box": [83, 50, 28, 14], "det": "<path d=\"M91 53.500H103V58H91Z\"/>"},
+{"id": "horloge", "nom": "L'horloge", "c": "#fff0b8", "d": "M122.00 37.00A9 9 0 0 1 129.79 41.50A9 9 0 0 1 129.79 50.50A9 9 0 0 1 122.00 55.00A9 9 0 0 1 114.21 50.50A9 9 0 0 1 114.21 41.50A9 9 0 0 1 122.00 37.00", "seg": ["M122.00 37.00A9 9 0 0 1 129.79 41.50", "M129.79 41.50A9 9 0 0 1 129.79 50.50", "M129.79 50.50A9 9 0 0 1 122.00 55.00", "M122.00 55.00A9 9 0 0 1 114.21 50.50", "M114.21 50.50A9 9 0 0 1 114.21 41.50", "M114.21 41.50A9 9 0 0 1 122.00 37.00"], "pts": [[122.0, 37.0], [129.79, 41.5], [129.79, 50.5], [122.0, 55.0], [114.21, 50.5], [114.21, 41.5]], "box": [114.21, 37.0, 15.59, 18.0], "det": "<path d=\"M122 41.500V46L125.500 47.800\"/>"},
+{"id": "miroir", "nom": "Le miroir", "c": "#d3f1f9", "d": "M188.00 40.00C191.76 40.00 193.70 43.47 195.00 47.00C196.58 51.28 195.79 55.14 195.00 59.00L188.00 59.00L181.00 59.00C180.21 55.14 179.42 51.28 181.00 47.00C182.30 43.47 184.24 40.00 188.00 40.00Z", "seg": ["M188.00 40.00C191.76 40.00 193.70 43.47 195.00 47.00", "M195.00 47.00C196.58 51.28 195.79 55.14 195.00 59.00", "M195.00 59.00L188.00 59.00", "M188.00 59.00L181.00 59.00", "M181.00 59.00C180.21 55.14 179.42 51.28 181.00 47.00", "M181.00 47.00C182.30 43.47 184.24 40.00 188.00 40.00"], "pts": [[188, 40], [195, 47], [195, 59], [188, 59], [181, 59], [181, 47]], "box": [181, 40, 14, 19], "det": "<path d=\"M184.500 50L188 46.500M184.500 54.500L191.500 47.500\"/>"},
+{"id": "canard", "nom": "Le canard", "c": "#ffd02e", "d": "M144.50 51.50C147.86 52.97 151.21 54.44 154.50 52.50C156.98 51.04 153.77 47.30 155.50 45.00C157.09 42.88 159.43 41.86 162.00 42.50C165.54 43.39 167.52 45.94 169.50 48.50L163.50 51.50C165.12 53.47 166.74 55.44 165.50 57.50C163.59 60.68 160.69 61.88 157.00 62.30C153.44 62.71 150.71 61.84 148.00 59.50C145.49 57.33 144.99 54.42 144.50 51.50Z", "seg": ["M144.50 51.50C147.86 52.97 151.21 54.44 154.50 52.50", "M154.50 52.50C156.98 51.04 153.77 47.30 155.50 45.00", "M155.50 45.00C157.09 42.88 159.43 41.86 162.00 42.50", "M162.00 42.50C165.54 43.39 167.52 45.94 169.50 48.50", "M169.50 48.50L163.50 51.50", "M163.50 51.50C165.12 53.47 166.74 55.44 165.50 57.50", "M165.50 57.50C163.59 60.68 160.69 61.88 157.00 62.30", "M157.00 62.30C153.44 62.71 150.71 61.84 148.00 59.50", "M148.00 59.50C145.49 57.33 144.99 54.42 144.50 51.50"], "pts": [[144.5, 51.5], [154.5, 52.5], [155.5, 45], [162, 42.5], [169.5, 48.5], [163.5, 51.5], [165.5, 57.5], [157, 62.3], [148, 59.5]], "box": [144.5, 42.5, 25.0, 19.8], "det": "<circle cx=\"162.7\" cy=\"47\" r=\".5\" fill=\"#1f2a44\"/>"},
+{"id": "theiere", "nom": "La théière", "c": "#e4694b", "d": "M27.00 97.50C29.82 97.50 31.16 100.00 32.50 102.50L41.50 100.00L35.50 109.00L33.00 115.00L27.00 115.00L21.00 115.00C19.70 113.07 18.39 111.14 18.50 108.50C18.60 105.95 20.05 104.23 21.50 102.50C22.84 100.00 24.18 97.50 27.00 97.50Z", "seg": ["M27.00 97.50C29.82 97.50 31.16 100.00 32.50 102.50", "M32.50 102.50L41.50 100.00", "M41.50 100.00L35.50 109.00", "M35.50 109.00L33.00 115.00", "M33.00 115.00L27.00 115.00", "M27.00 115.00L21.00 115.00", "M21.00 115.00C19.70 113.07 18.39 111.14 18.50 108.50", "M18.50 108.50C18.60 105.95 20.05 104.23 21.50 102.50", "M21.50 102.50C22.84 100.00 24.18 97.50 27.00 97.50"], "pts": [[27, 97.5], [32.5, 102.5], [41.5, 100], [35.5, 109], [33, 115], [27, 115], [21, 115], [18.5, 108.5], [21.5, 102.5]], "box": [18.5, 97.5, 23.0, 17.5], "det": "<path d=\"M18.300 105C11.500 102.500 11.500 113.500 18.800 112\"/>"},
+{"id": "tasse", "nom": "La tasse", "c": "#58b3ae", "d": "M53.00 106.50L60.00 106.50L58.20 115.00L53.00 115.00L47.80 115.00L46.00 106.50L53.00 106.50Z", "seg": ["M53.00 106.50L60.00 106.50", "M60.00 106.50L58.20 115.00", "M58.20 115.00L53.00 115.00", "M53.00 115.00L47.80 115.00", "M47.80 115.00L46.00 106.50", "M46.00 106.50L53.00 106.50"], "pts": [[53, 106.5], [60, 106.5], [58.2, 115], [53, 115], [47.8, 115], [46, 106.5]], "box": [46, 106.5, 14, 8.5], "det": "<path d=\"M61 108.500C67 107.500 66 114 59.500 113.500\"/>"},
+{"id": "frigo", "nom": "Le frigo", "c": "#a4dcd2", "d": "M91.50 95.50L101.00 95.50L101.00 106.20L101.00 117.00L101.00 127.50L101.00 138.00L91.50 138.00L82.00 138.00L82.00 127.50L82.00 117.00L82.00 106.20L82.00 95.50L91.50 95.50Z", "seg": ["M91.50 95.50L101.00 95.50", "M101.00 95.50L101.00 106.20", "M101.00 106.20L101.00 117.00", "M101.00 117.00L101.00 127.50", "M101.00 127.50L101.00 138.00", "M101.00 138.00L91.50 138.00", "M91.50 138.00L82.00 138.00", "M82.00 138.00L82.00 127.50", "M82.00 127.50L82.00 117.00", "M82.00 117.00L82.00 106.20", "M82.00 106.20L82.00 95.50", "M82.00 95.50L91.50 95.50"], "pts": [[91.5, 95.5], [101, 95.5], [101, 106.2], [101, 117], [101, 127.5], [101, 138], [91.5, 138], [82, 138], [82, 127.5], [82, 117], [82, 106.2], [82, 95.5]], "box": [82, 95.5, 19, 42.5], "det": "<path d=\"M84.500 111.500H98.500M85.500 101V107.500M85.500 115.500V123\"/>"},
+{"id": "chat", "nom": "Le chat", "c": "#f49a45", "d": "M165.00 118.50C167.38 118.50 168.94 117.00 170.50 115.50L169.30 125.50C170.83 127.38 172.35 129.25 172.50 132.00C172.64 134.64 171.32 136.57 170.00 138.50L160.00 138.50C158.68 136.57 157.36 134.64 157.50 132.00C157.65 129.25 159.17 127.38 160.70 125.50L159.50 115.50C161.06 117.00 162.62 118.50 165.00 118.50Z", "seg": ["M165.00 118.50C167.38 118.50 168.94 117.00 170.50 115.50", "M170.50 115.50L169.30 125.50", "M169.30 125.50C170.83 127.38 172.35 129.25 172.50 132.00", "M172.50 132.00C172.64 134.64 171.32 136.57 170.00 138.50", "M170.00 138.50L160.00 138.50", "M160.00 138.50C158.68 136.57 157.36 134.64 157.50 132.00", "M157.50 132.00C157.65 129.25 159.17 127.38 160.70 125.50", "M160.70 125.50L159.50 115.50", "M159.50 115.50C161.06 117.00 162.62 118.50 165.00 118.50"], "pts": [[165, 118.5], [170.5, 115.5], [169.3, 125.5], [172.5, 132], [170, 138.5], [160, 138.5], [157.5, 132], [160.7, 125.5], [159.5, 115.5]], "box": [157.5, 115.5, 15.0, 23.0], "det": "<path d=\"M172.300 137.500C178.500 138.500 178.500 133 176 130.500M163.500 125.200L165 126.200L166.500 125.200\"/><circle cx=\"163\" cy=\"123.3\" r=\".5\" fill=\"#1f2a44\"/><circle cx=\"167\" cy=\"123.3\" r=\".5\" fill=\"#1f2a44\"/>"},
+{"id": "plante", "nom": "Le cactus", "c": "#6dbb74", "d": "M188.50 105.50C191.32 105.50 192.52 108.35 193.50 111.00C194.56 113.85 194.03 116.43 193.50 119.00L196.00 126.00L194.80 132.00L193.60 138.00L188.50 138.00L183.40 138.00L182.20 132.00L181.00 126.00L183.50 119.00C182.97 116.43 182.44 113.85 183.50 111.00C184.48 108.35 185.68 105.50 188.50 105.50Z", "seg": ["M188.50 105.50C191.32 105.50 192.52 108.35 193.50 111.00", "M193.50 111.00C194.56 113.85 194.03 116.43 193.50 119.00", "M193.50 119.00L196.00 126.00", "M196.00 126.00L194.80 132.00", "M194.80 132.00L193.60 138.00", "M193.60 138.00L188.50 138.00", "M188.50 138.00L183.40 138.00", "M183.40 138.00L182.20 132.00", "M182.20 132.00L181.00 126.00", "M181.00 126.00L183.50 119.00", "M183.50 119.00C182.97 116.43 182.44 113.85 183.50 111.00", "M183.50 111.00C184.48 108.35 185.68 105.50 188.50 105.50"], "pts": [[188.5, 105.5], [193.5, 111], [193.5, 119], [196, 126], [194.8, 132], [193.6, 138], [188.5, 138], [183.4, 138], [182.2, 132], [181, 126], [183.5, 119], [183.5, 111]], "box": [181, 105.5, 15, 32.5], "det": "<path d=\"M184 126H193M186.500 112L185.900 110.800M190.500 112L191.100 110.800M188.500 116.500V115M186.500 121L185.900 119.800M190.500 121L191.100 119.800\"/>"},
+{"id": "tableau", "nom": "Le tableau", "c": "#ffe6a8", "d": "M131.00 93.00L142.00 93.00L142.00 108.00L131.00 108.00L120.00 108.00L120.00 93.00L131.00 93.00Z", "seg": ["M131.00 93.00L142.00 93.00", "M142.00 93.00L142.00 108.00", "M142.00 108.00L131.00 108.00", "M131.00 108.00L120.00 108.00", "M120.00 108.00L120.00 93.00", "M120.00 93.00L131.00 93.00"], "pts": [[131, 93], [142, 93], [142, 108], [131, 108], [120, 108], [120, 93]], "box": [120, 93, 22, 15], "det": "<path d=\"M123 105L129 98L132.500 102L134.500 100L139 105Z\"/>"}];
+const PIECES=[
+ {n:'Chambre',b:[10,26,63,57],c:'#f9b9a4',o:['fenetre','lampe']},
+ {n:'Bureau',b:[73,26,63,57],c:'#b9d98c',o:['ordi','horloge']},
+ {n:'Salle de bain',b:[136,26,64,57],c:'#8fd6dc',o:['canard','miroir']},
+ {n:'Cuisine',b:[10,83,95,58],c:'#ffd976',o:['theiere','tasse','frigo']},
+ {n:'Salon',b:[105,83,95,58],c:'#f3a0a0',o:['tableau','chat','plante']}];
+const LEVEL=[[0,'Petite sieste'],[6,'Grasse matinée'],[9,'Journée douillette'],[12,"Tête en l'air"],[15,'Septième ciel']];
+const G=['O.O....','OOOOOO.','O.O..O.','O..OOO.','OOOO.O.','.O.OOOO','.OOO...'];
+const plein=(r,c)=>G[r]?.[c]==='O', id=(r,c)=>r*7+c;
+const CELLS=[];G.forEach((l,r)=>[...l].forEach((x,c)=>x==='O'&&CELLS.push(id(r,c))));
+const CHATS=[id(0,2),id(5,6)];
+/* lignes : cases puis place de l'étiquette */
+const LIGNES=[];
+for(const v of [0,1])for(let a=0;a<7;a++){let run=[];for(let b=0;b<=7;b++){const r=v?b:a,c=v?a:b;if(plein(r,c))run.push(id(r,c));else{if(run.length>2)LIGNES.push({v,cases:run});run=[]}}}
+const ETIQ={'0-7':[1,6],'0-24':[3,6],'0-28':[4,4],'0-38':[5,2],'0-43':[6,4],'1-0':[5,0],'1-29':[3,1],'1-2':[3,2],'1-24':[2,3],'1-12':[6,5]};
+LIGNES.forEach(l=>l.m=ETIQ[l.v+'-'+l.cases[0]]);
+const voisins=k=>{const r=k/7|0,c=k%7;return[[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(([a,b])=>plein(a,b)).map(([a,b])=>id(a,b))};
+const O=Object.fromEntries(OBJ.map(o=>[o.id,o]));
+
+/* ---------- état ---------- */
+const ALPHA='abcdefghijkmnpqrstuvwxyz23456789';
+const nouveauTirage=pluie=>(pluie?'p':'s')+[...crypto.getRandomValues(new Uint8Array(8))].map(x=>ALPHA[x%32]).join('');
+/* n-ième lancer d'un tirage : le même pour tout le monde */
+const lancerDe=(t,n)=>{let h=2166136261;for(const c of t+'/'+n){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}
+ const suivant=()=>{h=h+0x6D2B79F5|0;let x=Math.imul(h^h>>>15,1|h);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296};suivant();return[0,1].map(()=>1+Math.floor(suivant()*6))};
+const neuf=(pluie,t)=>({t:t||nouveauTirage(pluie),n:0,g:{},des:[],sel:0,ann:false,anu:0,fait:[],cu:0,chats:0,lignes:{},pos:{},cur:null,file:[],pluie:!!pluie,fin:false});
+let S, occupe=false, retour=null, premier=true, son=true, record=0;
+const lire=k=>{try{return JSON.parse(localStorage.getItem('dn-'+k))}catch{return null}};
+const ecrire=(k,v)=>{try{localStorage.setItem('dn-'+k,JSON.stringify(v))}catch{}};
+const sauve=()=>ecrire('partie',S);
+{const p=lire('partie');S=p&&p.g&&p.pos&&p.file?p:neuf();if(!S.des){S.des=S.v?[{v:S.v,d:S.d,u:false},{v:1,d:0,u:true}]:[];S.sel=0;S.ann=true;delete S.v;delete S.d}if(S.anu===undefined){S.anu=0;S.fait=[];S.cu=Math.min(S.cu,S.chats);S.des.forEach(x=>x.d=0);delete S.tr}premier=!p;son=lire('son')!==false;record=lire('record')||0}
+const de=()=>S.des[S.sel], mis=()=>S.des.reduce((a,x)=>a+Math.abs(x.d),0), libre=()=>S.cu-mis();
+if(!S.t){S.t=nouveauTirage(S.pluie);S.n=0}
+const fini=o=>(S.pos[o]||0)>=O[o].seg.length;
+/* les objets se dessinent toujours dans cet ordre, pièce par pièce */
+const ORDRE=PIECES.flatMap(p=>p.o), prochain=()=>S.cur||ORDRE.find(o=>!fini(o));
+const compte=()=>{const o=OBJ.filter(x=>fini(x.id)).length,p=PIECES.filter(x=>x.o.every(fini)).length;return{o,p,c:S.cu,t:o+p+S.cu}};
+
+/* ---------- son ---------- */
+let ac;
+const note=(f,t=.12,type='triangle',vol=.12,quand=0)=>{if(!son)return;try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+quand;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,n);g.gain.exponentialRampToValueAtTime(.0001,n+t);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+t)}catch{}};
+const accord=l=>l.forEach((f,i)=>note(f,.35,'triangle',.1,i*.09));
+const vibre=m=>{try{navigator.vibrate?.(m)}catch{}};
+
+/* ---------- dessin de la maison ---------- */
+const soleil=(x,y,r)=>`<g transform="translate(${x} ${y}) scale(${r})"><circle r="1" fill="#ffc53d" stroke="#1f2a44" stroke-width=".35"/><path d="${[0,1,2,3,4,5,6,7].map(k=>{const c=Math.cos(k*Math.PI/4),s=Math.sin(k*Math.PI/4);return`M${(1.4*c).toFixed(2)} ${(1.4*s).toFixed(2)}L${(1.95*c).toFixed(2)} ${(1.95*s).toFixed(2)}`}).join('')}" stroke="#1f2a44" stroke-width=".35" stroke-linecap="round"/></g>`;
+const point=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#1f2a44"/>`;
+$('mv').innerHTML=`<rect x="8" y="24" width="194" height="119" rx="5" fill="#1f2a44"/>`+
+ PIECES.map((p,i)=>`<g><rect x="${p.b[0]+.6}" y="${p.b[1]+.6}" width="${p.b[2]-1.2}" height="${p.b[3]-1.2}" rx="1.5" fill="#fffdf7"/><rect class="mur" id="mur${i}" x="${p.b[0]+.6}" y="${p.b[1]+.6}" width="${p.b[2]-1.2}" height="${p.b[3]-1.2}" rx="1.5" fill="${p.c}" fill-opacity=".25"/><text x="${p.b[0]+3.500}" y="${p.b[1]+7}">${p.n}</text></g>`).join('')+
+ `<g class="meuble" fill="#fff"><path d="M14 83V60H16.5V83M16.5 71H48C50 71 51 72 51 74V80H16.5M49 80V83M27 71C28 75 28 77 27 80"></path><rect x="17.5" y="66.3" width="9" height="4.7" rx="2"></rect><rect x="55" y="71" width="14" height="10"></rect><path d="M55 76H69M57 81V83M67 81V83M61 73.6H63M61 78.6H63"></path><rect x="78" y="66.3" width="39" height="2"></rect><path fill="none" d="M80 68.3V83M115 68.3V83M100 68.3V78H115M100 73H115M106.500 70.700H108.500M106.500 75.500H108.500"></path><path d="M77 46H97M79 46V38H82V46M82 40H85V46M85 40V37H88.500V46M90 46L92.500 38.500L95 39.300L92.800 46"></path><path d="M121 72H131L129.500 83H122.500ZM121.500 75H130.500"></path><rect x="139" y="64.500" width="35" height="2.500" rx="1.200"></rect><path d="M141 67C141 77 144 80 149 80H164C169 80 172 77 172 67M147 80V83M166 80V83"></path><path d="M178.500 66H197.500C197.500 71 194 73 191 73H185C182 73 178.500 71 178.500 66ZM186 73L185 83M190 73L191 83M188 66V62.500H191"></path><rect x="13" y="118" width="60" height="2.300"></rect><path d="M14.500 120.300V141M71.500 120.300V141M33.500 120.300V141M52.500 120.300V141M31 128V131M36 128V131M55 128V131"></path><path d="M52 102.500H73M54 102.500V95.500H59V102.500M53.500 95.500H59.500M61 102.500V97.500H65V102.500M60.500 97.500H65.500M67 102.500V95.500H71.500V102.500M66.500 95.500H72"></path><rect x="113" y="116" width="36" height="21" style="stroke:none"/><path d="M115 121V116C115 113.500 116 112.500 118.500 112.500H143.500C146 112.500 147 113.500 147 116V121M115 127H147M131 112.500V133M115 133H147M112 137V140.500M150 137V140.500"></path><rect x="109" y="120" width="6" height="17" rx="2.500"></rect><rect x="147" y="120" width="6" height="17" rx="2.500"></rect><path d="M115 137H147"></path><path d="M165 83.500V93M159 100C159 91 171 91 171 100Z"></path></g>`+
+ OBJ.map(o=>`<g class="obj" id="o-${o.id}" aria-label="${o.nom}"><rect class="hit" x="${o.box[0]-2}" y="${o.box[1]-2}" width="${o.box[2]+4}" height="${o.box[3]+4}" rx="3"/><g class="corps"><path class="plein" d="${o.d}" fill="${o.c}"/><g class="det">${o.det}</g><path class="guide rep" d="${o.d}"/>${o.seg.map((d,i)=>`<path class="trait" id="t-${o.id}-${i}" d="${d}"/>`).join('')}<g class="rep">${o.pts.map(([x,y],i)=>i%3?point(x,y,1.05):soleil(x,y,1.25)).join('')}</g></g></g>`).join('')+
+ `<g id="crayon" opacity="0"><path d="M0 0L1.400-4L6-12L9.200-10.300L4.600-2.300Z" fill="#ffc53d" stroke="#1f2a44" stroke-width=".5" stroke-linejoin="round"/><path d="M0 0L.700-2L2.300-1.150Z" fill="#1f2a44"/></g>`;
+/* longueurs : trait caché tant qu'il n'est pas tracé */
+const LON={};
+OBJ.forEach(o=>o.seg.forEach((_,i)=>{const e=$(`t-${o.id}-${i}`);LON[o.id+i]=e.getTotalLength()}));
+const majTrait=(o,i,f)=>{const e=$(`t-${o}-${i}`),L=LON[o+i];e.style.visibility=f>0?'visible':'hidden';e.style.strokeDasharray=f<1?`${L*f} ${L+2}`:'none'};
+
+/* ---------- dessin des nuages ---------- */
+const X=c=>26+52*c, Y=r=>27+45*r;
+const NU='M-7 6.500C-12 6.500-12-.500-7.600-.800C-8.500-6-2.500-8-.400-4.600C2-9 9-6.400 7.600-1.200C12-1 12 6.500 7 6.500Z';
+const CHAT='M-2.600-2.600L-1.200-1.700H1.200L2.600-2.600V.600C2.600 3.200-2.600 3.200-2.600 .600Z';
+$('cv').innerHTML=LIGNES.map(l=>{const p=[...l.cases.map(k=>[k/7|0,k%7]),l.m].sort((a,b)=>a[0]-b[0]||a[1]-b[1]),a=p[0],b=p.at(-1);return`<path class="fil" d="M${X(a[1])} ${Y(a[0])}L${X(b[1])} ${Y(b[0])}"/>`}).join('')+
+ LIGNES.map((l,i)=>`<g transform="translate(${X(l.m[1])} ${Y(l.m[0])})"><g class="et" id="et${i}"><rect x="-19" y="-11" width="38" height="22" rx="11"/><g class="p">${point(-9,0,3.600)}</g><g class="s">${soleil(8,0,4)}</g><path class="croix" d="M-13-6L13 6M-13 6L13-6" stroke="#d9412b" stroke-width="3" stroke-linecap="round"/></g></g>`).join('')+
+ CELLS.map(k=>`<g transform="translate(${X(k%7)} ${Y(k/7|0)})"><g class="nu" id="n${k}" data-k="${k}"><g><rect x="-26" y="-22.500" width="52" height="45" fill="transparent"/><path class="co" d="${NU}" transform="scale(2.350 2.500)" stroke-width=".5" style="stroke-width:.65"/>${CHATS.includes(k)?`<path class="tete" d="${CHAT}" transform="translate(17 -15) scale(2.600)" style="fill:#f49a45;stroke-width:.5"/><path class="tete" d="M14.500-14v1.500M19.500-14v1.500" style="stroke-width:1.800;stroke-linecap:round"/>`:''}<text y="13"></text></g></g></g>`).join('');
+
+/* ---------- dé ---------- */
+const PIP={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const FACE={1:'',2:'rotateX(90deg)',3:'rotateY(90deg)',4:'rotateY(-90deg)',5:'rotateX(-90deg)',6:'rotateY(180deg)'};
+const VERS={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
+const faces=v=>Array.from({length:9},(_,i)=>`<i style="${PIP[v].includes(i)?'':'opacity:0'}"></i>`).join('');
+const DE=[0,1].map(i=>$('de'+i)),q=(i,c)=>DE[i].querySelector(c);
+DE.forEach(e=>e.querySelector('.cube').innerHTML=[1,2,3,4,5,6].map(v=>`<span class="face" style="transform:${FACE[v]} translateZ(24px)">${faces(v)}</span>`).join(''));
+const rx=[0,0],ry=[0,0];
+const oriente=(j,v,tours)=>{const [a,b]=VERS[v];const suiv=(act,cible,t)=>{let n=Math.ceil((act-cible)/360)*360+cible;return n+360*t};rx[j]=suiv(rx[j],a,tours);ry[j]=suiv(ry[j],b,tours?tours+1:0);return`rotateX(${rx[j]}deg) rotateY(${ry[j]}deg)`};
+const tourne=async(j,v,tours,ms)=>{const c=q(j,'.cube'),av=c.style.transform||'rotateX(0deg) rotateY(0deg)',ap=oriente(j,v,tours);c.style.transform=ap;if(calme.matches)return;await finie(c.animate([{transform:av},{transform:ap}],{duration:ms/(window.VITE||1),easing:'cubic-bezier(.15,.65,.25,1)'}),ms)};
+
+/* ---------- affichage ---------- */
+const dire=(t,flash)=>{const m=$('msg');if(m.textContent===t&&!flash)return;m.textContent=t;if(flash){m.classList.remove('flash');void m.offsetWidth;m.classList.add('flash')}};
+const CIEL=[[191,230,245],[133,206,240],[255,205,158],[190,184,226]];
+/* un chiffre se pose à côté de n'importe quel nuage déjà rempli, mais les deux chiffres
+   d'un même lancer ne se touchent pas (S.fait : nuages remplis pendant ce lancer) */
+const possibles=()=>{const E=CELLS.filter(k=>!S.g[k]);if(E.length===CELLS.length)return E;
+ const pres=(k,ok)=>voisins(k).some(c=>S.g[c]&&ok(c)),neuf=c=>S.fait.includes(c),colle=E.filter(k=>pres(k,()=>true));
+ if(!S.fait.length)return colle;
+ const avant=Object.keys(S.g).length>S.fait.length,a=E.filter(k=>!pres(k,neuf)&&(!avant||pres(k,c=>!neuf(c))));
+ return a.length?a:colle};
+function rendu(){
+ const n=Object.keys(S.g).length,t=n/28,h=Math.min(2.999,t*3),a=CIEL[h|0],b=CIEL[(h|0)+1],f=h%1,D=de();
+ document.documentElement.style.setProperty('--sky',S.pluie?'#b7c9d6':`rgb(${a.map((x,i)=>Math.round(x+(b[i]-x)*f))})`);
+ $('astre').style.transform=`translate(${8+t*84}vw,${46-Math.sin(t*Math.PI)*34}vh)`;$('astre').style.backgroundColor=t>.72?'#ff9d6b':'#ffe08a';$('astre').style.display=S.pluie?'none':'';
+ $('pluie').innerHTML=S.pluie&&!calme.matches?Array.from({length:26},(_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${-((i*53)%110)/100}s"></i>`).join(''):'';
+ const c=compte();$('pts').textContent=c.t;$('score').lastChild.textContent=c.t>1?' pts':' pt';
+ const pose=!!D&&!D.u&&!occupe,ok=pose?possibles():[];
+ document.body.classList.toggle('pose',pose);
+ CELLS.forEach(k=>{const e=$('n'+k),o=ok.includes(k),r=(k/7|0)+1;e.classList.toggle('ok',o);e.classList.toggle('mis',!!S.g[k]);e.classList.toggle('c0',S.des.length>0&&S.fait.includes(k));e.querySelector('text').textContent=S.g[k]||'';
+  if(o){e.setAttribute('role','button');e.setAttribute('tabindex','0');e.setAttribute('aria-label',`Poser ${D.v+D.d} : rangée ${r}, colonne ${k%7+1}${CHATS.includes(k)&&!S.pluie?', nuage au chat':''}`)}else{e.removeAttribute('role');e.removeAttribute('tabindex');e.removeAttribute('aria-label')}
+  e.querySelectorAll('.tete').forEach(x=>x.style.display=S.pluie||S.g[k]?'none':'')});
+ LIGNES.forEach((l,i)=>{const z=S.lignes[i],e=$('et'+i);for(const x of'psx')e.classList.toggle(x,z===x)});
+ OBJ.forEach(o=>{const p=S.pos[o.id]||0;o.seg.forEach((_,i)=>majTrait(o.id,i,i<p?1:0));$('o-'+o.id).classList.toggle('fini',fini(o.id));$('o-'+o.id).classList.toggle('suivant',o.id===prochain()&&!S.fin)});
+ PIECES.forEach((p,i)=>$('mur'+i).setAttribute('fill-opacity',p.o.every(fini)?1:.25));
+ DE.forEach((e,i)=>{const x=S.des[i];e.classList.toggle('pret',!x&&!occupe&&!S.fin);e.classList.toggle('pris',!!x&&x.u);e.classList.toggle('choisi',pose&&S.sel===i);e.classList.toggle('attend',pose&&S.sel!==i&&!x.u);
+  e.setAttribute('aria-label',x?(x.u?'Dé déjà joué':`Choisir le dé ${x.v+x.d}`):'Lancer les deux dés');e.setAttribute('aria-pressed',pose&&S.sel===i)});
+ const v=D?D.v+D.d:0,peut=d=>pose&&v+d>=1&&v+d<=6&&libre()+Math.abs(D.d)>=Math.abs(D.d+d);
+ $('moins').disabled=!peut(-1);$('plus').disabled=!peut(1);
+ const L=!S.des.length&&!occupe;$('lancer').style.display=L?'':'none';$('lancer').textContent=S.fin?'Rejouer':'Lancer';$('jeter').style.display=S.pluie||L?'none':'';$('jeter').disabled=!pose||S.ann;
+ $('retour').hidden=!retour||occupe;
+ const gagne=i=>i<3?i<S.anu:i-3<S.chats;let util=S.anu+S.chats-libre();
+ $('coussins').innerHTML=S.pluie?'<span>Sans coussins, il pleut</span>':[0,1,2,3,4].map(i=>{const g=gagne(i),u=g&&util-->0;return`<svg viewBox="-21 -15 42 30" class="${g?u?'use':'':'clos'}"><path class="c" d="M-18-12Q0-9 18-12Q15 0 18 12Q0 9-18 12Q-15 0-18-12Z"/>${g?u?'<path d="M-9-7L9 7M-9 7L9-7"/>':'':i>2?`<path class="chat" d="${CHAT}" transform="scale(2.700)" style="stroke-width:.5"/>`:''}</svg>`}).join('');
+ $('coussins').setAttribute('aria-label',S.pluie?'Partie sans coussins':`Coussins disponibles : ${libre()}. À gagner en annulant : ${3-S.anu}`);
+ if(!occupe&&!S.fin&&!S.file.length)dire(pose?(!n?`Pose ton ${v} où tu veux`:S.fait.length?`Pose ton ${v}, mais pas à côté du ${S.g[S.fait[0]]}`:S.ann?`Pose ton ${v} dans un nuage jaune`:`Pose ton ${v}, ou choisis l'autre dé`):n?'À toi de lancer':'Touche les dés pour commencer');
+}
+
+/* ---------- effets ---------- */
+const centre=e=>{const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
+async function vole(de,vers,txt){if(calme.matches)return;const[a,b]=centre(de),[c,d]=centre(vers),e=document.createElement('div');e.className='vol';e.textContent=txt;document.body.append(e);
+ const H=Math.min(b,d)-50;await finie(e.animate([{transform:`translate(${a}px,${b}px) scale(1.2)`},{transform:`translate(${(a+c)/2}px,${H}px) scale(1.35)`,offset:.5},{transform:`translate(${c}px,${d}px) scale(.6)`}],{duration:460/(window.VITE||1),easing:'ease-in-out'}),460);e.remove()}
+function eclats(el,n=16,cs=['#ffc53d','#d9412b','#7cc7c3','#fff']){if(calme.matches)return;const[x,y]=centre(el);for(let i=0;i<n;i++){const e=document.createElement('div');e.className='eclat';e.style.background=cs[i%cs.length];document.body.append(e);const a=i/n*6.283,r=50+Math.random()*60;e.animate([{transform:`translate(${x}px,${y}px) scale(1.4)`},{transform:`translate(${x+Math.cos(a)*r}px,${y+Math.sin(a)*r+30}px) scale(0)`}],{duration:800,easing:'cubic-bezier(.1,.7,.4,1)'}).onfinish=()=>e.remove()}}
+const VUE=[8,24,194,119];let vue=[...VUE];
+function zoom(cible,ms=520){if(calme.matches||window.VITE){vue=[...cible];$('mv').setAttribute('viewBox',vue.join(' '));return Promise.resolve()}
+ const d=[...vue],t0=performance.now();return new Promise(r=>{const pas=t=>{const k=Math.min(1,(t-t0)/ms),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;vue=d.map((x,i)=>x+(cible[i]-x)*e);$('mv').setAttribute('viewBox',vue.join(' '));k<1?requestAnimationFrame(pas):r()};requestAnimationFrame(pas)})}
+const cadre=o=>{const[x,y,w,h]=O[o].box,W=Math.max((w+18),(h+16)*194/119,54),H=W*119/194;return[x+w/2-W/2,y+h/2-H/2,W,H]};
+
+/* ---------- jeu ---------- */
+async function lancer(){
+ if(occupe||S.des.length||S.fin||S.file.length)return;
+ occupe=true;retour=null;const vs=lancerDe(S.t,S.n);rendu();dire('Les dés roulent…');
+ [.32,.41,.62,.7,.84,.93,1.05].forEach(t=>note(180+Math.random()*140,.05,'square',.045,t));vibre([0,320,20,70,20,200,15]);
+ if(!calme.matches){const V=window.VITE||1;
+  [[[-60,-150],[-26,0],[-8,-54],[-14,0],[-4,-14]],[[64,-176],[34,0],[4,-44],[16,0],[6,-10]]].forEach((p,i)=>{
+   const T=([x,y],z)=>`translate(${x}px,${y}px) scale(${z})`,o={duration:(1250+i*110)/V};
+   q(i,'.saut').animate([{transform:'none',easing:'ease-out'},{transform:T(p[0],1.35),offset:.22,easing:'ease-in'},{transform:T(p[1],1),offset:.46,easing:'ease-out'},{transform:T(p[2],1.08),offset:.62,easing:'ease-in'},{transform:T(p[3],1),offset:.77,easing:'ease-out'},{transform:T(p[4],1),offset:.87,easing:'ease-in'},{transform:'none'}],o);
+   q(i,'.ombre').animate([{transform:'none',opacity:1},{transform:`translateX(${p[0][0]}px) scale(.4)`,opacity:.4,offset:.22},{transform:`translateX(${p[1][0]}px)`,opacity:1,offset:.46},{transform:`translateX(${p[2][0]}px) scale(.7)`,opacity:.6,offset:.62},{transform:`translateX(${p[3][0]}px)`,opacity:1,offset:.77},{transform:'none',opacity:1}],o)})}
+ await Promise.all(vs.map((v,i)=>tourne(i,v,2+i,1250+i*110)));
+ S.n++;S.fait=[];S.des=vs.map(v=>({v,d:0,u:false}));S.sel=0;S.ann=false;occupe=false;note(520,.12);note(660,.12,'triangle',.1,.08);sauve();rendu();
+}
+const touche=i=>{if(occupe)return;if(S.fin)return termine();if(!S.des.length)return lancer();if(S.des[i].u||S.sel===i)return dire(`Pose d'abord ton ${de().v+de().d} dans un nuage jaune`,1);S.sel=i;note(480,.08);sauve();rendu()};
+/* le dé choisi est joué : on passe à l'autre, ou on relancera */
+const joue=()=>{de().u=true;const i=S.des.findIndex(x=>!x.u);if(i<0){S.des=[];S.sel=0}else S.sel=i};
+function ajuste(d){const D=de();if(occupe||!D||D.u)return;const v=D.v+D.d+d;if(v<1||v>6||libre()+Math.abs(D.d)<Math.abs(D.d+d))return;D.d+=d;note(d>0?620:420,.1);tourne(S.sel,v,0,350);sauve();rendu()}
+async function jeter(){const D=de();if(occupe||!D||D.u||S.ann||S.pluie)return;
+ const gain=S.anu<3;
+ const avant=JSON.stringify(S),src=DE[S.sel];occupe=true;rendu();dire(gain?'Dé annulé : un coussin gagné':'Dé annulé',1);note(240,.2);if(gain)note(660,.2,'triangle',.1,.3);
+ D.d=0;if(gain){S.anu++;S.cu++}S.ann=true;joue();sauve();if(gain)await vole(src,$('coussins'),'+1');rendu();await wait(500);retour=avant;occupe=false;rendu()}
+async function poser(k){
+ const D=de();if(occupe||!D||D.u||!possibles().includes(k))return;
+ occupe=true;const avant=JSON.stringify(S),v=D.v+D.d,src=DE[S.sel];rendu();
+ await vole(src,$('n'+k),v);
+ S.g[k]=v;S.fait.push(k);S.cu-=Math.abs(D.d);D.d=0;joue();note(330+v*45,.16);vibre(12);
+ rendu();anime($('n'+k),'saute');
+ if(CHATS.includes(k)&&!S.pluie){S.chats++;S.cu++;dire('Miaou ! Un coussin en plus',1);accord([660,880]);await vole($('n'+k),$('coussins'),'+1');rendu();await wait(500)}
+ const faites=LIGNES.map((l,i)=>i).filter(i=>!S.lignes[i]&&LIGNES[i].cases.every(c=>S.g[c]));
+ retour=faites.length?null:avant;
+ for(const i of faites)juge(i);
+ sauve();
+ for(const i of faites)await montre(i);
+ occupe=false;await suite();
+}
+const anime=(e,c)=>{e.classList.remove(c);void e.getBoundingClientRect();e.classList.add(c);setTimeout(()=>e.classList.remove(c),700)};
+function juge(i){const v=LIGNES[i].cases.map(q=>S.g[q]),n=v.length,p=v[1]-v[0];
+ const t=new Set(v).size<n?'x':Math.abs(p)===1&&v.every((x,j)=>!j||x-v[j-1]===p)?'s':'p';S.lignes[i]=t;if(t!=='x')S.file.push({n,t})}
+async function montre(i){const l=LIGNES[i],t=S.lignes[i],v=l.cases.map(q=>S.g[q]);
+ for(const[j,k]of l.cases.entries()){const e=$('n'+k);anime(e,'saute');if(t==='s'){e.classList.add('dore');setTimeout(()=>e.classList.remove('dore'),2600)}note(t==='x'?260-j*12:(t==='s'?520:392)*Math.pow(1.122,j),.16);await wait(130)}
+ if(t==='x'){l.cases.forEach((k,j)=>{if(v.filter(x=>x===v[j]).length>1){const e=$('n'+k);e.classList.add('rose');anime(e,'non');setTimeout(()=>e.classList.remove('rose'),1500)}});note(150,.3,'sawtooth',.05)}
+ $('et'+i).classList.add(t);anime($('et'+i),'pop');
+ dire(t==='x'?'Doublon ! Cette ligne ne donne rien':t==='s'?`Suite ! ${l.cases.length} traits de soleil en soleil`:`${l.cases.length} traits de point en point`,1);
+ if(t==='s'){eclats($('et'+i));accord([523,659,784,1047]);vibre([20,40,20])}
+ await wait(1350)}
+
+async function suite(){
+ if(occupe)return;occupe=true;const jeu=S;
+ while(jeu===S&&S.file.length&&!OBJ.every(o=>fini(o.id))){
+  document.body.classList.add('trace');rendu();
+  const f=S.file[0],nom=n=>`${n} trait${n>1?'s':''} ${f.t==='s'?'de soleil':'de point'}`;
+  if(!S.cur){S.cur=prochain();S.pos[S.cur]??=0;sauve();rendu();if(vue[2]<190)await zoom(VUE)}
+  dire(`${nom(f.n)} pour ${O[S.cur].le}`,1);await wait(700);
+  const o=S.cur,N=O[o].seg.length;
+  await zoom(cadre(o));
+  $('crayon').setAttribute('opacity',1);
+  while(f.n>0&&S.pos[o]<N){
+   const de=S.pos[o],a=f.t==='s'?Math.min(N,(Math.floor(de/3)+1)*3):de+1;
+   dire(`${O[o].nom} : ${nom(f.n)}`);
+   for(let i=de;i<a;i++)await trace(o,i,f.t==='s'?190:360);
+   note((f.t==='s'?600:440)*Math.pow(1.06,a),.14);vibre(8);
+   S.pos[o]=a;f.n--;sauve();await wait(f.t==='s'?140:90)}
+  $('crayon').setAttribute('opacity',0);
+  if(!f.n)S.file.shift();
+  if(S.pos[o]>=N){
+   S.cur=null;sauve();$('o-'+o).classList.add('fini');anime($('o-'+o).querySelector('.corps'),'pop');eclats($('o-'+o).querySelector('.hit'));accord([659,784,988]);dire(`${O[o].nom} : fini !`,1);
+   $('pts').textContent=compte().t;await wait(1000);
+   const p=PIECES.findIndex(x=>x.o.includes(o));
+   if(PIECES[p].o.every(fini)){await zoom(VUE);$('mur'+p).setAttribute('fill-opacity',1);dire(`${PIECES[p].n} : pièce complète !`,1);accord([523,659,784,1047,1319]);eclats($('mur'+p),26);await wait(1500)}
+  }else await wait(450);
+ }
+ S.file=[];await zoom(VUE);document.body.classList.remove('trace');occupe=false;
+ if(CELLS.every(k=>S.g[k])){S.fin=true;S.des=[]}
+ sauve();rendu();
+ if(S.fin&&jeu===S){occupe=true;rendu();dire('Les 28 nuages sont pleins');await wait(700);occupe=false;rendu();termine()}
+}
+function trace(o,i,ms){const e=$(`t-${o}-${i}`),L=LON[o+i],c=$('crayon');if(calme.matches||window.VITE){majTrait(o,i,1);return Promise.resolve()}
+ const t0=performance.now();return new Promise(r=>{const pas=t=>{const k=Math.max(0,Math.min(1,(t-t0)/ms)),p=e.getPointAtLength(L*k);majTrait(o,i,k);c.setAttribute('transform',`translate(${p.x} ${p.y})`);k<1?requestAnimationFrame(pas):r()};requestAnimationFrame(pas)})}
+
+/* ---------- fin et règles ---------- */
+async function termine(){
+ const c=compte(),n=LEVEL.findLastIndex(l=>c.t>=l[0]),mieux=c.t>record;
+ if(mieux){record=c.t;ecrire('record',record)}
+ $('tf').textContent=LEVEL[n][1];$('ech').innerHTML=LEVEL.map((_,i)=>`<i class="${i<=n?'la':''}"></i>`).join('');
+ $('compte').innerHTML=[['Objets finis',c.o],['Pièces complètes',c.p],['Coussins restants',c.c]].map(([a,b])=>`<span>${a}</span><span>${b}</span>`).join('')+`<span class="tot">Total</span><span class="tot">${c.t}</span>`;
+ $('rec').textContent=mieux?'C\'est ton meilleur dimanche.':`Ton record : ${record} points.`+(n<4?` ${LEVEL[n+1][1]} commence à ${LEVEL[n+1][0]}.`:'');
+ const deja=S.vue;S.vue=true;sauve();DN.nouvelleFin=()=>!deja;DN.surFin?.();$('fin').showModal();accord([523,659,784,1047,1319]);
+ if(!calme.matches){[...$('ech').children].forEach((e,i)=>e.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:260,delay:200+i*200,fill:'backwards'}));eclats($('tf'),24)}
+}
+function recommence(pluie,t){S=neuf(pluie,t);occupe=false;retour=null;vue=[...VUE];$('mv').setAttribute('viewBox',VUE.join(' '));$('crayon').setAttribute('opacity',0);document.body.classList.remove('trace');CELLS.forEach(k=>$('n'+k).classList.remove('dore','rose'));sauve();rendu()}
+
+/* ---------- commandes ---------- */
+const actif=(e,sel,fn)=>{const x=e.target.closest(sel);if(x)fn(x)};
+const clavier=(el,sel,fn)=>{el.addEventListener('click',e=>actif(e,sel,fn));el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();actif(e,sel,fn)}})};
+clavier($('cv'),'.nu',e=>poser(+e.dataset.k));
+DE.forEach((e,i)=>e.addEventListener('click',()=>touche(i)));$('jeter').addEventListener('click',jeter);$('lancer').addEventListener('click',()=>S.fin?recommence(S.pluie):lancer());
+$('moins').addEventListener('click',()=>ajuste(-1));$('plus').addEventListener('click',()=>ajuste(1));
+$('retour').addEventListener('click',()=>{if(!retour||occupe)return;S=JSON.parse(retour);retour=null;S.des.forEach((x,i)=>tourne(i,x.v+x.d,0,300));sauve();rendu()});
+const majSon=()=>{$('son').classList.toggle('off',!son);$('son').setAttribute('aria-pressed',son)};
+$('son').addEventListener('click',()=>{son=!son;ecrire('son',son);majSon();note(660)});
+const ouvre=()=>{const vide=!Object.keys(S.g).length;$('mpluie').checked=S.pluie;$('go').textContent=vide?'Jouer':'Reprendre la partie';$('neuf').hidden=vide;$('neuf').style.display=vide?'none':'';$('regles').showModal();$('regles').scrollTop=0};
+$('aide').addEventListener('click',()=>{if(!occupe)ouvre()});
+$('go').addEventListener('click',()=>{$('regles').close();if(!Object.keys(S.g).length&&!S.des.length)recommence($('mpluie').checked)});
+$('neuf').addEventListener('click',()=>{$('regles').close();recommence($('mpluie').checked)});
+$('encore').addEventListener('click',()=>{$('fin').close();recommence(S.pluie)});
+$('voir').addEventListener('click',()=>{$('fin').close();dire('Partie terminée')});
+const rep=[20,60,100,140,180,220,260].map((x,i)=>i%3?point(x,15,4.500):soleil(x,15,5.500)).join('');$('d1').innerHTML=rep;$('d2').innerHTML=rep;
+
+const DN={tirage:()=>S.t,enCours:()=>!S.fin&&Object.keys(S.g).length>0,jouer:t=>{premier=false;recommence(t[0]==='p',t)}};
+window.DNJEU={$,DN,lire,ecrire,compte};
+majSon();[0,1].forEach(i=>tourne(i,S.des[i]?S.des[i].v+S.des[i].d:[5,3][i],0,1));rendu();
+if(premier&&!/^#[sp][a-z0-9]{8}$/.test(location.hash))ouvre();
+if(S.file.length)suite();else if(S.fin)dire('Partie terminée');
+}
+</script>
+<script src="config.js"></script>
+<style>
+[hidden]{display:none!important}
+#salon h3{margin:18px 0 8px;font-size:20px;font-weight:600}
+#salon form,#finligne form{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+#salon label,#finligne label{flex-basis:100%;font-weight:500}
+#salon input,#finligne input{flex:1 1 150px;min-height:48px;padding:0 14px;border:2px solid var(--ink);border-radius:16px;background:#fff;color:var(--ink);font:500 17px Fredoka,sans-serif}
+.moyen{min-height:48px;padding:0 18px;border-radius:16px;background:#6a2cc4;color:#fff;font-weight:600}
+.lien{min-height:44px;text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.rangs{list-style:none;margin:0;padding:0}
+.rangs li{display:grid;grid-template-columns:32px 1fr auto;gap:8px;align-items:center;min-height:44px;padding:4px 10px;border-radius:12px}
+.rangs li>:first-child,.rangs b{font-weight:600}.rangs small{display:block;font-size:13px;color:#535c70}
+.rangs .moi{background:#fff0b8}.rangs b{font-size:20px}
+.choixl{display:flex;gap:6px;margin:0 0 8px}.choixl button{flex:1;min-height:44px;border-radius:14px;background:#e9eef2;font-weight:600}.choixl [aria-pressed=true]{background:var(--ink);color:#fff}
+.err{color:#a92c1a;font-weight:600;min-height:1.4em}
+#codeperso{display:block;padding:10px;border-radius:12px;background:#efe6ff;font:600 20px ui-monospace,Menlo,monospace;text-align:center;user-select:all;-webkit-user-select:all}
+#relever{margin-bottom:18px}
+#finligne{margin:0 0 8px}
+</style>
+<dialog id="salon" aria-labelledby="ts">
+<h2 id="ts">Classement</h2>
+<div id="sdefi" hidden><p id="tdefi"></p><ol class="rangs" id="rdefi"></ol><button class="gros" id="relever">Relever le défi</button></div>
+<div id="sinscr"><form id="finscr"><label for="blaze">Choisis ton pseudo</label><input id="blaze" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="2 à 16 caractères"><button class="moyen">Valider</button></form>
+<button class="lien" id="deja">J'ai déjà un pseudo</button>
+<form id="freprise" hidden><label for="blaze2">Ton pseudo et ton code secret</label><input id="blaze2" maxlength="16" autocomplete="off" placeholder="Pseudo"><input id="secret" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX"><button class="moyen">Retrouver</button></form></div>
+<p class="err" id="errs" role="alert"></p>
+<div id="scl"><h3>Les meilleurs dimanches</h3><div class="choixl"><button id="csol" aria-pressed="true">Beau temps</button><button id="cplu" aria-pressed="false">Pluie</button></div><ol class="rangs" id="rcl"></ol></div>
+<div id="smoi" hidden><h3>Mon pseudo</h3><p>Tu joues sous le nom de <b id="monpseudo"></b>. Note ce code pour le retrouver sur un autre téléphone, et ne le donne à personne :</p><code id="codeperso"></code></div>
+<div class="bas"><button class="gros clair" id="fermes">Fermer</button></div>
+</dialog>
+<script>
+/* Partie en ligne : pseudos, classement et défis. Sans config.js rempli, le jeu marche seul. */
+{
+const {$,DN,lire,ecrire,compte}=window.DNJEU;
+const C=window.DN_CONFIG||{},URL_=(C.url||'').trim().replace(/\/+(rest\/v1\/?)?$/,''),CLE=(C.cle||'').trim();
+const MSG={PSEUDO_PRIS:'Ce pseudo est déjà pris.',PSEUDO_INVALIDE:'Il faut 2 à 16 caractères, sans < > & ni guillemets.',CODE_FAUX:'Ce pseudo et ce code ne vont pas ensemble.',TROP_DE_PARTIES:"Trop de parties aujourd'hui, reviens demain.",RESEAU:'Connexion impossible pour le moment. Ton jeu continue de marcher.'};
+async function appel(f,corps={}){
+ const h={apikey:CLE,'Content-Type':'application/json'};if(CLE.startsWith('eyJ'))h.Authorization='Bearer '+CLE;
+ let r;try{r=await fetch(`${URL_}/rest/v1/rpc/dn_${f}`,{method:'POST',headers:h,body:JSON.stringify(corps),signal:AbortSignal.timeout?.(12000)})}catch{throw Error('RESEAU')}
+ const j=await r.json().catch(()=>null);if(!r.ok){console.warn('Supabase',r.status,j);throw Error(MSG[j?.message]?j.message:'RESEAU')}return j}
+const txt=(t,s,c)=>{const e=document.createElement(t);e.textContent=s;if(c)e.className=c;return e};
+let moi=lire('moi'),vuPluie=false,invite=null;
+const pareil=p=>moi&&p.toLowerCase()===moi.pseudo.toLowerCase();
+function liste(ol,l,note,vide){ol.replaceChildren(...(l.length?l.map((x,i)=>{const li=document.createElement('li');if(pareil(x.pseudo))li.className='moi';const d=document.createElement('span');d.append(txt('span',x.pseudo),txt('small',note(x)));li.append(txt('span',i+1),d,txt('b',x.total??x.record));return li}):[txt('p',vide)]))}
+const detail=x=>`${x.objets} objet${x.objets>1?'s':''}, ${x.pieces} pièce${x.pieces>1?'s':''}, ${x.coussins} coussin${x.coussins>1?'s':''}`;
+const erreur=e=>{$('errs').textContent=e?MSG[e.message]||MSG.RESEAU:''};
+function identite(){$('sinscr').hidden=!!moi;$('smoi').hidden=!moi;if(moi){$('monpseudo').textContent=moi.pseudo;$('codeperso').textContent=moi.code}}
+async function classement(){$('csol').setAttribute('aria-pressed',!vuPluie);$('cplu').setAttribute('aria-pressed',vuPluie);$('rcl').replaceChildren(txt('p','Chargement…'));
+ try{liste($('rcl'),await appel('classement',{p_pluie:vuPluie}),x=>`${x.parties} partie${x.parties>1?'s':''}, moyenne ${String(x.moyenne).replace('.',',')}`,'Personne pour le moment. La première place est à prendre.');}catch(e){$('rcl').replaceChildren(txt('p',MSG[e.message]))}}
+/* parties finies en attente d'envoi (hors ligne ou pas encore inscrit) */
+const attente=()=>lire('attente')||[];
+async function envoyer(){if(!moi)return;for(const p of attente()){let rejet=false;
+ try{const r=await appel('envoyer',{p_pseudo:moi.pseudo,p_code:moi.code,p_tirage:p.t,p_objets:p.o,p_pieces:p.p,p_coussins:p.c});p.compte=r.compte}catch(e){if(e.message!=='TROP_DE_PARTIES')throw e;rejet=true}
+ ecrire('attente',attente().filter(x=>x.t!==p.t));if(rejet)throw Error('TROP_DE_PARTIES');if(!p.compte)ecrire('rejouee',p.t)}}
+async function inscrit(j){moi=j;ecrire('moi',moi);identite();erreur();try{await envoyer()}catch(e){erreur(e)}}
+function ouvre(){erreur();identite();$('sdefi').hidden=!invite;$('ts').textContent=invite?'On te lance un défi':'Classement';if(!$('salon').open)$('salon').showModal();$('salon').scrollTop=0;classement();if(invite)defi()}
+async function defi(){$('tdefi').textContent=`${invite[0]==='p'?'Dimanche de pluie. ':''}Tu vas jouer exactement les mêmes lancers de dés. Seule ta première partie compte.${DN.enCours()?' Ta partie en cours sera remplacée.':''}`;
+ $('rdefi').replaceChildren(txt('p','Chargement…'));try{const l=await appel('defi',{p_tirage:invite});liste($('rdefi'),l,detail,'Personne n\'a encore fini ce défi.');$('relever').textContent=l.some(x=>pareil(x.pseudo))?'Rejouer pour le plaisir':'Relever le défi'}catch(e){$('rdefi').replaceChildren(txt('p',MSG[e.message]))}}
+const lienDefi=t=>location.href.split('#')[0]+'#'+t;
+async function partager(t,b){const c=compte(),texte=`J'ai fait ${c.t} points à Dimanche nuageux. Tu fais mieux avec les mêmes dés ?`,url=lienDefi(t);
+ if(navigator.share){try{await navigator.share({title:'Dimanche nuageux',text:texte,url});return}catch(e){if(e.name==='AbortError')return}}
+ try{await navigator.clipboard.writeText(texte+' '+url);b.textContent='Lien copié, colle-le dans un message'}catch{$('lienb').textContent=url;$('lienb').hidden=false}}
+/* fenêtre de fin de partie */
+async function fin(){const z=$('finligne');z.replaceChildren();const t=DN.tirage(),info=txt('p',''),ol=document.createElement('ol');ol.className='rangs';z.append(info,ol);
+ const b=txt('button','Défier un ami avec les mêmes dés','gros'),l=txt('p','');l.id='lienb';l.hidden=true;l.style.userSelect='all';b.style.background='#6a2cc4';b.onclick=()=>partager(t,b);z.append(b,l);
+ if(!moi){info.textContent='Choisis un pseudo pour entrer au classement :';const f=document.createElement('form'),i=document.createElement('input'),v=txt('button','Valider','moyen');i.id='blaze3';i.maxLength=16;i.autocomplete='off';i.setAttribute('aria-label','Ton pseudo');i.placeholder='Ton pseudo';f.append(i,v);info.after(f);
+  f.onsubmit=async e=>{e.preventDefault();try{await inscrit(await appel('inscrire',{p_pseudo:i.value}));fin()}catch(x){info.textContent=MSG[x.message]||MSG.RESEAU}};return}
+ info.textContent='Envoi du score…';
+ try{await envoyer();const r=await appel('defi',{p_tirage:t});info.textContent=lire('rejouee')===t?'Tu avais déjà joué ces dés : ta première partie reste au tableau.':r.length>1?'Avec les mêmes dés :':'Ton score est enregistré.';if(r.length>1)liste(ol,r,detail,'')}catch(e){info.textContent=(MSG[e.message]||MSG.RESEAU)+(e.message==='RESEAU'?' Ton score partira plus tard.':'')}}
+if(URL_&&CLE&&!CLE.startsWith('sb_secret_')){
+ document.body.classList.add('enligne');$('rangson').hidden=false;$('rangson').append($('son'));$('coupe').hidden=false;
+ DN.surFin=()=>{const c=compte(),t=DN.tirage();if(DN.nouvelleFin()){const a=attente().filter(x=>x.t!==t);a.push({t,o:c.o,p:c.p,c:c.c});ecrire('attente',a.slice(-30))}fin()};
+ $('coupe').onclick=()=>{invite=null;ouvre()};
+ $('fermes').onclick=()=>$('salon').close();
+ $('finscr').onsubmit=async e=>{e.preventDefault();erreur();try{await inscrit(await appel('inscrire',{p_pseudo:$('blaze').value}));classement()}catch(x){erreur(x)}};
+ $('deja').onclick=()=>{$('freprise').hidden=false;$('deja').hidden=true;$('blaze2').focus()};
+ $('freprise').onsubmit=async e=>{e.preventDefault();erreur();try{const c=$('secret').value.trim().toUpperCase(),j=await appel('reprendre',{p_pseudo:$('blaze2').value,p_code:c});await inscrit({pseudo:j.pseudo,code:c});classement()}catch(x){erreur(x)}};
+ $('csol').onclick=()=>{vuPluie=false;classement()};$('cplu').onclick=()=>{vuPluie=true;classement()};
+ $('relever').onclick=()=>{const t=invite;invite=null;history.replaceState(null,'',location.pathname+location.search);$('salon').close();DN.jouer(t)};
+ const lien=()=>{const h=location.hash.slice(1);if(/^[sp][a-z0-9]{8}$/.test(h)){invite=h;document.querySelectorAll('dialog[open]').forEach(d=>d.close());ouvre()}};
+ addEventListener('hashchange',lien);lien();
+ envoyer().catch(()=>{});
+}else if(CLE.startsWith('sb_secret_'))console.error('config.js contient une clé secrète : mets la clé sb_publishable_ à la place.');
+}
+</script>
+</body>
+</html>
