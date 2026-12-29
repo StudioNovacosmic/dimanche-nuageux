@@ -312,11 +312,11 @@ function rendu(){
  LIGNES.forEach((l,i)=>{const z=S.lignes[i],e=$('et'+i);for(const x of'psx')e.classList.toggle(x,z===x)});
  OBJ.forEach(o=>{const p=S.pos[o.id]||0;o.seg.forEach((_,i)=>majTrait(o.id,i,i<p?1:0));$('o-'+o.id).classList.toggle('fini',fini(o.id));$('o-'+o.id).classList.toggle('suivant',o.id===prochain()&&!S.fin)});
  PIECES.forEach((p,i)=>$('mur'+i).setAttribute('fill-opacity',p.o.every(fini)?1:.25));
- DE.forEach((e,i)=>{const x=S.des[i];e.classList.toggle('pret',!x&&!occupe&&!S.fin&&!S.salon);e.classList.toggle('pris',!!x&&x.u);e.classList.toggle('choisi',pose&&S.sel===i);e.classList.toggle('attend',pose&&S.sel!==i&&!x.u);
+ DE.forEach((e,i)=>{const x=S.des[i];e.classList.toggle('pret',!x&&!occupe&&!S.fin&&(!S.salon||DN.monTour()));e.classList.toggle('pris',!!x&&x.u);e.classList.toggle('choisi',pose&&S.sel===i);e.classList.toggle('attend',pose&&S.sel!==i&&!x.u);
   e.setAttribute('aria-label',x?(x.u?'Dé déjà joué':`Choisir le dé ${x.v+x.d}`):'Lancer les deux dés');e.setAttribute('aria-pressed',pose&&S.sel===i)});
  const v=D?D.v+D.d:0,peut=d=>pose&&v+d>=1&&v+d<=6&&libre()+Math.abs(D.d)>=Math.abs(D.d+d);
  $('moins').disabled=!peut(-1);$('plus').disabled=!peut(1);
- const L=!S.des.length&&!occupe&&(!S.salon||S.fin);$('lancer').style.display=L?'':'none';$('lancer').textContent=S.fin?'Rejouer':'Lancer';$('jeter').style.display=S.pluie||L?'none':'';$('jeter').disabled=!pose||S.ann;
+ const L=!S.des.length&&!occupe&&(!S.salon||S.fin||DN.monTour());$('lancer').style.display=L?'':'none';$('lancer').textContent=S.fin?'Rejouer':'Lancer';$('jeter').style.display=S.pluie||L?'none':'';$('jeter').disabled=!pose||S.ann;
  $('retour').hidden=!retour||occupe||!!S.salon&&!S.des.length;
  const gagne=i=>i<3?i<S.anu:i-3<S.chats;let util=S.anu+S.chats-libre();
  $('coussins').innerHTML=S.pluie?'<span>Sans coussins, il pleut</span>':[0,1,2,3,4].map(i=>{const g=gagne(i),u=g&&util-->0;return`<svg viewBox="-21 -15 42 30" class="${g?u?'use':'':'clos'}"><path class="c" d="M-18-12Q0-9 18-12Q15 0 18 12Q0 9-18 12Q-15 0-18-12Z"/>${g?u?'<path d="M-9-7L9 7M-9 7L9-7"/>':'':i>2?`<path class="chat" d="${CHAT}" transform="scale(2.700)" style="stroke-width:.5"/>`:''}</svg>`}).join('');
@@ -337,7 +337,7 @@ const cadre=o=>{const[x,y,w,h]=O[o].box,W=Math.max((w+18),(h+16)*194/119,54),H=W
 /* ---------- jeu ---------- */
 async function lancer(){
  if(occupe||S.des.length||S.fin||S.file.length||S.salon&&S.n>=DN.tour())return;
- occupe=true;retour=null;const vs=lancerDe(S.t,S.n);rendu();dire('Les dés roulent…');
+ occupe=true;retour=null;const vs=lancerDe(S.t,S.n);rendu();dire(DN.roule());
  [.32,.41,.62,.7,.84,.93,1.05].forEach(t=>note(180+Math.random()*140,.05,'square',.045,t));vibre([0,320,20,70,20,200,15]);
  if(!calme.matches){const V=window.VITE||1;
   [[[-60,-150],[-26,0],[-8,-54],[-14,0],[-4,-14]],[[64,-176],[34,0],[4,-44],[16,0],[6,-10]]].forEach((p,i)=>{
@@ -347,7 +347,7 @@ async function lancer(){
  await Promise.all(vs.map((v,i)=>tourne(i,v,2+i,1250+i*110)));
  S.n++;S.fait=[];S.des=vs.map(v=>({v,d:0,u:false}));S.sel=0;S.ann=false;occupe=false;note(520,.12);note(660,.12,'triangle',.1,.08);sauve();rendu();
 }
-const touche=i=>{if(occupe)return;if(S.fin)return termine();if(!S.des.length)return lancer();if(S.des[i].u||S.sel===i)return dire(`Pose d'abord ton ${de().v+de().d} dans un nuage jaune`,1);S.sel=i;note(480,.08);sauve();rendu()};
+const touche=i=>{if(occupe)return;if(S.fin)return termine();if(!S.des.length)return DN.demande();if(S.des[i].u||S.sel===i)return dire(`Pose d'abord ton ${de().v+de().d} dans un nuage jaune`,1);S.sel=i;note(480,.08);sauve();rendu()};
 /* le dé choisi est joué : on passe à l'autre, ou on relancera */
 const joue=()=>{de().u=true;const i=S.des.findIndex(x=>!x.u);if(i<0){S.des=[];S.sel=0}else S.sel=i};
 function ajuste(d){const D=de();if(occupe||!D||D.u)return;const v=D.v+D.d+d;if(v<1||v>6||libre()+Math.abs(D.d)<Math.abs(D.d+d))return;D.d+=d;note(d>0?620:420,.1);tourne(S.sel,v,0,350);sauve();rendu()}
@@ -429,7 +429,7 @@ function recommence(pluie,t,salon){if(!salon)DN.sortie?.();S=neuf(pluie,t);S.sal
 const actif=(e,sel,fn)=>{const x=e.target.closest(sel);if(x)fn(x)};
 const clavier=(el,sel,fn)=>{el.addEventListener('click',e=>actif(e,sel,fn));el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();actif(e,sel,fn)}})};
 clavier($('cv'),'.nu',e=>poser(+e.dataset.k));
-DE.forEach((e,i)=>e.addEventListener('click',()=>touche(i)));$('jeter').addEventListener('click',jeter);$('lancer').addEventListener('click',()=>S.fin?(S.salon?termine():recommence(S.pluie)):lancer());
+DE.forEach((e,i)=>e.addEventListener('click',()=>touche(i)));$('jeter').addEventListener('click',jeter);$('lancer').addEventListener('click',()=>S.fin?(S.salon?termine():recommence(S.pluie)):DN.demande());
 $('moins').addEventListener('click',()=>ajuste(-1));$('plus').addEventListener('click',()=>ajuste(1));
 $('retour').addEventListener('click',()=>{if(!retour||occupe)return;S=JSON.parse(retour);retour=null;S.des.forEach((x,i)=>tourne(i,x.v+x.d,0,300));sauve();rendu()});
 const majSon=()=>{$('son').classList.toggle('off',!son);$('son').setAttribute('aria-pressed',son)};
@@ -442,7 +442,7 @@ $('encore').addEventListener('click',()=>{if(S.salon&&DN.revanche)return DN.reva
 $('voir').addEventListener('click',()=>{$('fin').close();dire('Partie terminée')});
 const rep=[20,60,100,140,180,220,260].map((x,i)=>i%3?point(x,15,4.500):soleil(x,15,5.500)).join('');$('d1').innerHTML=rep;$('d2').innerHTML=rep;
 
-const DN={tirage:()=>S.t,enCours:()=>!S.fin&&Object.keys(S.g).length>0,jouer:t=>{premier=false;recommence(t[0]==='p',t)},salon:()=>S.salon,direct:(c,t)=>{premier=false;recommence(false,t,c)},pas:()=>({fait:S.des.length?S.n-1:S.n,total:compte().t,remplis:Object.keys(S.g).length,fini:S.fin}),libre:()=>!occupe&&!S.des.length&&!S.fin&&!S.file.length,n:()=>S.n,lancer,rendu,detache:()=>{S.salon=null;sauve();rendu()},tour:()=>0,attente:()=>'Connexion à la partie…'};
+const DN={tirage:()=>S.t,enCours:()=>!S.fin&&Object.keys(S.g).length>0,jouer:t=>{premier=false;recommence(t[0]==='p',t)},salon:()=>S.salon,direct:(c,t)=>{premier=false;recommence(false,t,c)},pas:()=>({fait:S.des.length?S.n-1:S.n,total:compte().t,remplis:Object.keys(S.g).length,fini:S.fin}),libre:()=>!occupe&&!S.des.length&&!S.fin&&!S.file.length,n:()=>S.n,lancer,rendu,detache:()=>{S.salon=null;sauve();rendu()},tour:()=>0,monTour:()=>false,demande:()=>lancer(),roule:()=>'Les dés roulent…',attente:()=>'Connexion à la partie…'};
 window.DNJEU={$,DN,lire,ecrire,compte};
 majSon();[0,1].forEach(i=>tourne(i,S.des[i]?S.des[i].v+S.des[i].d:[5,3][i],0,1));rendu();
 if(premier&&!/^#([sp][a-z0-9]{8}|direct-[A-Za-z]{4})$/.test(location.hash))ouvre();
@@ -468,6 +468,7 @@ if(S.file.length)suite();else if(S.fin)dire('Partie terminée');
 #bande{position:relative;flex:none;display:flex;gap:6px;width:100%;min-height:34px;align-items:center;overflow-x:auto;scrollbar-width:none}
 #bande span{flex:none;display:flex;gap:6px;align-items:center;height:30px;padding:0 11px;border-radius:15px;background:#fffdf7cc;font-size:14px;font-weight:600}
 #bande .moi{background:#fff0b8}#bande .parti{opacity:.5}
+#bande .lance{background:#6a2cc4;color:#fff}#bande .lance i{border-color:#fff;border-radius:3px}
 #bande i{width:9px;height:9px;border-radius:50%;border:2px solid var(--ink)}#bande .pret i{background:#4fa564}
 #codesalon{display:block;margin:0 0 12px;padding:8px;border-radius:16px;background:#efe6ff;font-size:44px;font-weight:600;letter-spacing:10px;text-align:center;line-height:1.2}
 #direct .gros{margin-top:8px}
@@ -477,14 +478,14 @@ if(S.file.length)suite();else if(S.fin)dire('Partie terminée');
 <dialog id="salon" aria-labelledby="ts">
 <h2 id="ts">Jouer ensemble</h2>
 <div id="sdefi" hidden><p id="tdefi"></p><ol class="rangs" id="rdefi"></ol><button class="gros" id="relever">Relever le défi</button></div>
-<div id="slive"><h3>Jouer en direct</h3><p>Les dés roulent en même temps pour tout le monde, jusqu'à 8 joueurs.</p><button class="gros" id="creer" style="margin:0 0 10px">Créer une partie</button><form id="frejoindre"><label for="codeami">Ou rejoins un ami avec son code</label><input id="codeami" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"><button class="moyen">Rejoindre</button></form></div>
+<div id="slive"><h3>Jouer en direct</h3><p>Chacun lance à son tour, et tout le monde joue avec ces dés-là. Jusqu'à 8 joueurs.</p><button class="gros" id="creer" style="margin:0 0 10px">Créer une partie</button><form id="frejoindre"><label for="codeami">Ou rejoins un ami avec son code</label><input id="codeami" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"><button class="moyen">Rejoindre</button></form></div>
 <div id="sinscr"><form id="finscr"><label for="blaze">Choisis ton pseudo</label><input id="blaze" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="2 à 16 caractères"><button class="moyen">Valider</button></form>
 <button class="lien" id="deja">J'ai déjà un pseudo</button>
 <form id="freprise" hidden><label for="blaze2">Ton pseudo et ton code secret</label><input id="blaze2" maxlength="16" autocomplete="off" placeholder="Pseudo"><input id="secret" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX"><button class="moyen">Retrouver</button></form></div>
 <p class="err" id="errs" role="alert"></p>
 <div id="scl"><h3>Les meilleurs dimanches</h3><div class="choixl"><button id="csol" aria-pressed="true">Beau temps</button><button id="cplu" aria-pressed="false">Pluie</button></div><ol class="rangs" id="rcl"></ol></div>
 <div id="smoi" hidden><h3>Mon pseudo</h3><p>Tu joues sous le nom de <b id="monpseudo"></b>. Note ce code pour le retrouver sur un autre téléphone, et ne le donne à personne :</p><code id="codeperso"></code></div>
-<div class="bas"><button class="gros clair" id="fermes">Fermer</button></div>
+<div class="bas"><button class="gros clair" id="fermes">Fermer</button><small style="display:block;text-align:center;margin-top:8px">Version 3</small></div>
 </dialog>
 <dialog id="direct" aria-labelledby="td">
 <h2 id="td">Partie en direct</h2>
@@ -532,10 +533,15 @@ async function partager(t,b){const c=compte(),texte=`J'ai fait ${c.t} points à 
 let salon=null,suit=0,veut=null;
 const cle=()=>({p_pseudo:moi.pseudo,p_code:moi.code}),autres=l=>l.filter(x=>x.la&&!x.pret&&!pareil(x.pseudo)).map(x=>x.pseudo);
 DN.tour=()=>salon?.etat==='jeu'&&salon.tirage===DN.tirage()?salon.tour:0;
-DN.attente=()=>{if(!salon)return'Connexion à la partie…';const a=autres(salon.joueurs);return a.length?`En attente de ${a.length>2?a.length+' joueurs':a.join(' et ')}`:'Les dés arrivent…'};
-function bande(){const b=$('bande');b.hidden=!salon;if(!salon)return;b.replaceChildren(...salon.joueurs.map(x=>{const e=txt('span',''),c=[pareil(x.pseudo)&&'moi',!x.la&&'parti',salon.etat==='jeu'&&x.pret&&'pret'].filter(Boolean);e.className=c.join(' ');e.append(document.createElement('i'),`${x.pseudo} ${x.total}`);return e}))}
+DN.monTour=()=>DN.salon()&&salon?.etat==='jeu'&&salon.tirage===DN.tirage()&&salon.attend&&DN.n()>=salon.tour&&(pareil(salon.lanceur||'')||salon.libre);
+DN.roule=()=>!DN.salon()||!salon?.lanceur?'Les dés roulent…':pareil(salon.lanceur)?'Tu lances pour tout le monde…':`${salon.lanceur} lance les dés…`;
+let demandeEnCours=false;
+DN.demande=async()=>{if(!DN.salon()){if(salon?.etat==='attente')return montre();return DN.lancer()}
+ if(!DN.monTour()||demandeEnCours)return;demandeEnCours=true;try{recu(await appel('salon_des',{...cle(),p_salon:salon.code,p_tour:salon.tour}));battre()}catch{}finally{demandeEnCours=false}};
+DN.attente=()=>{if(!salon)return'Connexion à la partie…';if(salon.attend)return pareil(salon.lanceur||'')?'À toi de lancer pour tout le monde':salon.libre?`${salon.lanceur} tarde : tu peux lancer`:`C'est à ${salon.lanceur} de lancer`;const a=autres(salon.joueurs);return a.length?`En attente de ${a.length>2?a.length+' joueurs':a.join(' et ')}`:'Les dés arrivent…'};
+function bande(){const b=$('bande');b.hidden=!salon;if(!salon)return;b.replaceChildren(...salon.joueurs.map(x=>{const e=txt('span',''),c=[pareil(x.pseudo)&&'moi',!x.la&&'parti',salon.etat==='jeu'&&!salon.attend&&x.pret&&'pret',salon.etat==='jeu'&&salon.attend&&x.pseudo===salon.lanceur&&'lance'].filter(Boolean);e.className=c.join(' ');e.append(document.createElement('i'),`${x.pseudo} ${x.total}`);return e}))}
 const etatJ=x=>!x.la?'Absent pour le moment':salon.etat==='attente'?(x.pseudo===salon.hote?'Hôte de la partie':'Prêt à jouer'):x.fini?'A terminé':`${x.remplis} nuages sur 28`;
-function vueDirect(){if(!salon)return;const h=pareil(salon.hote),n=salon.joueurs.length,a=salon.etat;$('td').textContent=a==='attente'?'On attend du monde':a==='jeu'?'Partie en direct':'Résultat';$('codesalon').textContent=salon.code;$('dcode').hidden=$('dpartage').hidden=a==='jeu';
+function vueDirect(){if(!salon)return;const h=pareil(salon.hote),n=salon.joueurs.length,a=salon.etat;$('td').textContent=a==='attente'?'On attend du monde':a==='jeu'?'Partie en direct':'Résultat';$('codesalon').textContent=salon.code;$('dcode').hidden=$('dpartage').hidden=a==='jeu';$('dferme').hidden=a==='attente';
  liste($('rdirect'),salon.joueurs,etatJ,'');const hl=salon.joueurs.find(x=>x.pseudo===salon.hote)?.la;$('dgo').hidden=a==='jeu'||a==='attente'&&!h&&hl;$('dgo').textContent=a==='fini'?'Revanche':'Commencer';$('dgo').disabled=n<2;$('dgo').style.opacity=n<2?.45:1;
  $('ddit').textContent=a==='attente'?(n<2?"Il faut au moins 2 joueurs pour commencer.":h||!hl?'Tout le monde est là ? Tu peux commencer.':`${salon.hote} va lancer la partie.`):''}
 function finDirect(){const z=$('finligne');let ol=$('rfin');if(!ol){z.replaceChildren();const p=txt('p','');p.id='pfin';ol=document.createElement('ol');ol.className='rangs';ol.id='rfin';const q=txt('button','Quitter la partie en direct','lien');q.onclick=()=>{$('fin').close();sortir()};z.append(p,ol,q)}
@@ -547,7 +553,7 @@ function recu(e){salon=e;ecrire('salon',e.code);
 async function battre(){clearTimeout(suit);const s=salon;if(!s||!moi)return;const p=DN.salon()===s.code?DN.pas():{fait:0,total:0,remplis:0,fini:false};
  try{const e=await appel('salon_sync',{...cle(),p_salon:s.code,p_tirage:DN.salon()===s.code?DN.tirage():'',p_fait:p.fait,p_total:p.total,p_remplis:p.remplis,p_fini:p.fini});if(salon?.code===s.code)recu(e)}
  catch(x){if(x.message==='SALON_INCONNU'&&salon?.code===s.code){oublie();DN.detache()}}
- clearTimeout(suit);if(salon)suit=setTimeout(battre,window.POULS||(salon.etat==='jeu'?1300:2200))}
+ clearTimeout(suit);if(salon)suit=setTimeout(battre,window.POULS||(salon.etat==='jeu'?900:1800))}
 function oublie(){salon=null;clearTimeout(suit);ecrire('salon',null);bande();$('encore').textContent='Rejouer';$('encore').disabled=false;$('encore').style.opacity=1}
 async function sortir(){if(!salon)return;const c=salon.code;oublie();if($('direct').open)$('direct').close();if(DN.salon())DN.detache();appel('salon_quitter',{...cle(),p_salon:c}).catch(()=>{})}
 DN.sortie=()=>{if(salon&&DN.salon())sortir()};
