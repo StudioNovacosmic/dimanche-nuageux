@@ -316,7 +316,7 @@ function rendu(){
   e.setAttribute('aria-label',x?(x.u?'Dé déjà joué':`Choisir le dé ${x.v+x.d}`):'Lancer les deux dés');e.setAttribute('aria-pressed',pose&&S.sel===i)});
  const v=D?D.v+D.d:0,peut=d=>pose&&v+d>=1&&v+d<=6&&libre()+Math.abs(D.d)>=Math.abs(D.d+d);
  $('moins').disabled=!peut(-1);$('plus').disabled=!peut(1);
- const L=!S.des.length&&!occupe&&(!S.salon||S.fin||DN.monTour());$('lancer').style.display=L?'':'none';$('lancer').textContent=S.fin?'Rejouer':'Lancer';$('jeter').style.display=S.pluie||L?'none':'';$('jeter').disabled=!pose||S.ann;
+ const L=!S.des.length&&!occupe&&(!S.salon||S.fin||DN.monTour());$('lancer').style.display=L?'':'none';$('lancer').textContent=S.fin?'Rejouer':S.salon?'Lancer les dés':'Lancer';document.body.classList.toggle('montour',!!S.salon&&L&&!S.fin);$('jeter').style.display=S.pluie||L?'none':'';$('jeter').disabled=!pose||S.ann;
  $('retour').hidden=!retour||occupe||!!S.salon&&!S.des.length;
  const gagne=i=>i<3?i<S.anu:i-3<S.chats;let util=S.anu+S.chats-libre();
  $('coussins').innerHTML=S.pluie?'<span>Sans coussins, il pleut</span>':[0,1,2,3,4].map(i=>{const g=gagne(i),u=g&&util-->0;return`<svg viewBox="-21 -15 42 30" class="${g?u?'use':'':'clos'}"><path class="c" d="M-18-12Q0-9 18-12Q15 0 18 12Q0 9-18 12Q-15 0-18-12Z"/>${g?u?'<path d="M-9-7L9 7M-9 7L9-7"/>':'':i>2?`<path class="chat" d="${CHAT}" transform="scale(2.700)" style="stroke-width:.5"/>`:''}</svg>`}).join('');
@@ -354,13 +354,13 @@ function ajuste(d){const D=de();if(occupe||!D||D.u)return;const v=D.v+D.d+d;if(v
 async function jeter(){const D=de();if(occupe||!D||D.u||S.ann||S.pluie)return;
  const gain=S.anu<3;
  const avant=JSON.stringify(S),src=DE[S.sel];occupe=true;rendu();dire(gain?'Dé annulé : un coussin gagné':'Dé annulé',1);note(240,.2);if(gain)note(660,.2,'triangle',.1,.3);
- D.d=0;if(gain){S.anu++;S.cu++}S.ann=true;joue();sauve();if(gain)await vole(src,$('coussins'),'+1');rendu();await wait(500);retour=avant;occupe=false;rendu()}
+ D.d=0;if(gain){S.anu++;S.cu++}S.ann=true;joue();sauve();if(S.salon&&!S.des.length)DN.vite?.();if(gain)await vole(src,$('coussins'),'+1');rendu();await wait(500);retour=avant;occupe=false;rendu()}
 async function poser(k){
  const D=de();if(occupe||!D||D.u||!possibles().includes(k))return;
  occupe=true;const avant=JSON.stringify(S),v=D.v+D.d,src=DE[S.sel];rendu();
  await vole(src,$('n'+k),v);
  S.g[k]=v;S.fait.push(k);S.cu-=Math.abs(D.d);D.d=0;joue();note(330+v*45,.16);vibre(12);
- rendu();anime($('n'+k),'saute');
+ rendu();anime($('n'+k),'saute');if(S.salon&&!S.des.length)DN.vite?.();
  if(CHATS.includes(k)&&!S.pluie){S.chats++;S.cu++;dire('Miaou ! Un coussin en plus',1);accord([660,880]);await vole($('n'+k),$('coussins'),'+1');rendu();await wait(500)}
  const faites=LIGNES.map((l,i)=>i).filter(i=>!S.lignes[i]&&LIGNES[i].cases.every(c=>S.g[c]));
  retour=faites.length?null:avant;
@@ -470,8 +470,21 @@ if(S.file.length)suite();else if(S.fin)dire('Partie terminée');
 #bande .moi{background:#fff0b8}#bande .parti{opacity:.5}
 #bande .lance{background:#6a2cc4;color:#fff}#bande .lance i{border-color:#fff;border-radius:3px}
 #bande i{width:9px;height:9px;border-radius:50%;border:2px solid var(--ink)}#bande .pret i{background:#4fa564}
+main{height:100dvh}
+#quai{position:sticky;bottom:6px;z-index:2}
+body.montour #coussins,body.montour #jeter{display:none}
+body.montour #lancer{flex:1;margin:0;min-height:50px;font-size:19px;border-radius:18px;animation:tonTour .8s ease-in-out infinite alternate}
+@keyframes tonTour{from{background:#6a2cc4}to{background:#8d4fe6}}
+@media (max-height:720px){
+ main{min-height:0;gap:4px;padding:4px 12px 6px}header{height:40px}#bande{min-height:30px}#bande span{height:28px}
+ #maison{min-height:96px;max-height:24%}#dit{min-height:32px}#msg{min-height:32px;font-size:16px;line-height:1.1}#ciel{min-height:150px}
+ #quai{padding:2px 12px;border-radius:22px;bottom:4px}.de{height:70px}.pose3{transform:rotateX(-18deg) rotateY(-20deg) scale(.88)}.adj{height:46px}
+ body.montour #lancer{min-height:44px}
+}
 #codesalon{display:block;margin:0 0 12px;padding:8px;border-radius:16px;background:#efe6ff;font-size:44px;font-weight:600;letter-spacing:10px;text-align:center;line-height:1.2}
 #direct .gros{margin-top:8px}
+#ddit:not(:empty){padding:12px 14px;border-radius:16px;background:#fff0b8;font-weight:600;font-size:17px}
+
 #relever{margin-bottom:18px}
 #finligne{margin:0 0 8px}
 </style>
@@ -485,15 +498,16 @@ if(S.file.length)suite();else if(S.fin)dire('Partie terminée');
 <p class="err" id="errs" role="alert"></p>
 <div id="scl"><h3>Les meilleurs dimanches</h3><div class="choixl"><button id="csol" aria-pressed="true">Beau temps</button><button id="cplu" aria-pressed="false">Pluie</button></div><ol class="rangs" id="rcl"></ol></div>
 <div id="smoi" hidden><h3>Mon pseudo</h3><p>Tu joues sous le nom de <b id="monpseudo"></b>. Note ce code pour le retrouver sur un autre téléphone, et ne le donne à personne :</p><code id="codeperso"></code></div>
-<div class="bas"><button class="gros clair" id="fermes">Fermer</button><small style="display:block;text-align:center;margin-top:8px">Version 3</small></div>
+<div class="bas"><button class="gros clair" id="fermes">Fermer</button><small style="display:block;text-align:center;margin-top:8px">Version 5</small></div>
 </dialog>
 <dialog id="direct" aria-labelledby="td">
 <h2 id="td">Partie en direct</h2>
 <div id="dcode"><p>Donne ce code à tes amis, ou envoie-leur le lien :</p><b id="codesalon"></b></div>
-<ol class="rangs" id="rdirect"></ol>
-<p id="ddit" role="status"></p><p class="err" id="errd" role="alert"></p>
-<button class="gros" id="dpartage" style="background:#6a2cc4">Envoyer le lien</button>
-<button class="gros" id="dgo">Commencer</button>
+<p id="ddit" role="status"></p>
+<ol class="rangs" id="rdirect"></ol><p class="err" id="errd" role="alert"></p>
+<button class="gros" id="dgo" style="background:#6a2cc4">Commencer</button>
+<button class="gros clair" id="dattends" hidden>Attendre d'autres amis</button>
+<button class="gros clair" id="dpartage">Envoyer le lien</button>
 <button class="gros clair" id="dferme">Retour au jeu</button>
 <button class="lien" id="dquitte">Quitter la partie en direct</button>
 </dialog>
@@ -538,22 +552,34 @@ DN.roule=()=>!DN.salon()||!salon?.lanceur?'Les dés roulent…':pareil(salon.lan
 let demandeEnCours=false;
 DN.demande=async()=>{if(!DN.salon()){if(salon?.etat==='attente')return montre();return DN.lancer()}
  if(!DN.monTour()||demandeEnCours)return;demandeEnCours=true;try{recu(await appel('salon_des',{...cle(),p_salon:salon.code,p_tour:salon.tour}));battre()}catch{}finally{demandeEnCours=false}};
-DN.attente=()=>{if(!salon)return'Connexion à la partie…';if(salon.attend)return pareil(salon.lanceur||'')?'À toi de lancer pour tout le monde':salon.libre?`${salon.lanceur} tarde : tu peux lancer`:`C'est à ${salon.lanceur} de lancer`;const a=autres(salon.joueurs);return a.length?`En attente de ${a.length>2?a.length+' joueurs':a.join(' et ')}`:'Les dés arrivent…'};
+DN.attente=()=>{if(!salon)return'Connexion à la partie…';if(salon.attend)return pareil(salon.lanceur||'')?'À toi de lancer !':salon.libre?`${salon.lanceur} tarde : tu peux lancer`:`C'est à ${salon.lanceur} de lancer`;const a=autres(salon.joueurs);return a.length?`En attente de ${a.length>2?a.length+' joueurs':a.join(' et ')}`:'Les dés arrivent…'};
 function bande(){const b=$('bande');b.hidden=!salon;if(!salon)return;b.replaceChildren(...salon.joueurs.map(x=>{const e=txt('span',''),c=[pareil(x.pseudo)&&'moi',!x.la&&'parti',salon.etat==='jeu'&&!salon.attend&&x.pret&&'pret',salon.etat==='jeu'&&salon.attend&&x.pseudo===salon.lanceur&&'lance'].filter(Boolean);e.className=c.join(' ');e.append(document.createElement('i'),`${x.pseudo} ${x.total}`);return e}))}
 const etatJ=x=>!x.la?'Absent pour le moment':salon.etat==='attente'?(x.pseudo===salon.hote?'Hôte de la partie':'Prêt à jouer'):x.fini?'A terminé':`${x.remplis} nuages sur 28`;
-function vueDirect(){if(!salon)return;const h=pareil(salon.hote),n=salon.joueurs.length,a=salon.etat;$('td').textContent=a==='attente'?'On attend du monde':a==='jeu'?'Partie en direct':'Résultat';$('codesalon').textContent=salon.code;$('dcode').hidden=$('dpartage').hidden=a==='jeu';$('dferme').hidden=a==='attente';
- liste($('rdirect'),salon.joueurs,etatJ,'');const hl=salon.joueurs.find(x=>x.pseudo===salon.hote)?.la;$('dgo').hidden=a==='jeu'||a==='attente'&&!h&&hl;$('dgo').textContent=a==='fini'?'Revanche':'Commencer';$('dgo').disabled=n<2;$('dgo').style.opacity=n<2?.45:1;
- $('ddit').textContent=a==='attente'?(n<2?"Il faut au moins 2 joueurs pour commencer.":h||!hl?'Tout le monde est là ? Tu peux commencer.':`${salon.hote} va lancer la partie.`):''}
+/* départ automatique : dès qu'un ami est là, l'hôte lance au bout de 10 secondes */
+let depart={n:0,fin:0,stop:false},horloge=0;
+const reste=()=>Math.max(0,Math.ceil((depart.fin-Date.now())/1000));
+function compteur(){const n=salon?.etat==='attente'&&pareil(salon.hote)?salon.joueurs.filter(x=>x.la).length:0;
+ if(!salon||salon.etat!=='attente')depart={n:0,fin:0,stop:false};
+ if(n<2){depart.n=0;depart.fin=0}else if(n>depart.n){depart.n=n;depart.fin=Date.now()+(window.DEPART||10000)}
+ if(n>1&&!depart.stop&&!horloge)horloge=setInterval(()=>{if(!depart.fin||depart.stop||salon?.etat!=='attente'){clearInterval(horloge);horloge=0;return}
+  vueDirect();if(Date.now()>=depart.fin){clearInterval(horloge);horloge=0;depart.fin=0;relance()}},250)}
+function vueDirect(){if(!salon)return;const h=pareil(salon.hote),l=salon.joueurs,n=l.length,a=salon.etat,hl=l.find(x=>x.pseudo===salon.hote)?.la,lance=a==='fini'||a==='attente'&&(h||!hl),invites=l.filter(x=>!pareil(x.pseudo)).map(x=>x.pseudo);
+ $('td').textContent=a==='jeu'?'Partie en direct':a==='fini'?'Résultat':!lance?'Tu es dans la partie !':n<2?'Invite tes amis':n>2?`${n-1} amis sont arrivés !`:`${invites[0]} est là !`;
+ $('codesalon').textContent=salon.code;$('dcode').hidden=$('dpartage').hidden=a==='jeu'||!lance;$('dferme').hidden=a==='attente';
+ liste($('rdirect'),l,etatJ,'');
+ $('dgo').hidden=!lance;$('dgo').textContent=a==='fini'?'Revanche':n<2?"En attente d'un ami…":'Commencer maintenant';$('dgo').disabled=n<2;$('dgo').style.opacity=n<2?.45:1;
+ const d=a!=='attente'?'':!lance?`Rien à faire ici : la partie de ${salon.hote} va s'ouvrir toute seule.`:n<2?'':depart.fin&&!depart.stop?`La partie commence dans ${reste()} s`:'Touche « Commencer » quand tout le monde est là.';$('dattends').hidden=!(lance&&a==='attente'&&n>1&&depart.fin&&!depart.stop);if($('ddit').textContent!==d)$('ddit').textContent=d}
 function finDirect(){const z=$('finligne');let ol=$('rfin');if(!ol){z.replaceChildren();const p=txt('p','');p.id='pfin';ol=document.createElement('ol');ol.className='rangs';ol.id='rfin';const q=txt('button','Quitter la partie en direct','lien');q.onclick=()=>{$('fin').close();sortir()};z.append(p,ol,q)}
  const reste=salon?.etat==='jeu',j=salon?.joueurs||[];$('pfin').textContent=reste?'Les autres finissent leur partie…':j.length>1&&j[0].total===j[1].total?'Égalité en tête !':j.length?`${j[0].pseudo} gagne la partie !`:'';if(salon)liste(ol,j,etatJ,'');$('encore').textContent='Revanche';$('encore').disabled=reste;$('encore').style.opacity=reste?.45:1}
-function recu(e){salon=e;ecrire('salon',e.code);
+function recu(e){const avant=salon?.attend&&pareil(salon.lanceur||'');salon=e;if(!avant&&e.etat==='jeu'&&e.attend&&pareil(e.lanceur||''))try{navigator.vibrate?.([60,40,60])}catch{}
+ ecrire('salon',e.code);
  if(e.etat==='jeu'&&(DN.salon()!==e.code||DN.tirage()!==e.tirage)){document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('finligne').replaceChildren();DN.direct(e.code,e.tirage)}
- bande();if($('direct').open)vueDirect();if($('fin').open&&DN.salon())finDirect();
+ bande();compteur();if($('direct').open)vueDirect();if($('fin').open&&DN.salon())finDirect();
  if(DN.salon()&&DN.libre()){if(DN.n()<DN.tour()&&!document.querySelector('dialog[open]'))DN.lancer();else DN.rendu()}}
 async function battre(){clearTimeout(suit);const s=salon;if(!s||!moi)return;const p=DN.salon()===s.code?DN.pas():{fait:0,total:0,remplis:0,fini:false};
  try{const e=await appel('salon_sync',{...cle(),p_salon:s.code,p_tirage:DN.salon()===s.code?DN.tirage():'',p_fait:p.fait,p_total:p.total,p_remplis:p.remplis,p_fini:p.fini});if(salon?.code===s.code)recu(e)}
  catch(x){if(x.message==='SALON_INCONNU'&&salon?.code===s.code){oublie();DN.detache()}}
- clearTimeout(suit);if(salon)suit=setTimeout(battre,window.POULS||(salon.etat==='jeu'?900:1800))}
+ clearTimeout(suit);if(salon)suit=setTimeout(battre,window.POULS||(salon.etat!=='jeu'?1800:DN.salon()&&DN.libre()?500:900))}
 function oublie(){salon=null;clearTimeout(suit);ecrire('salon',null);bande();$('encore').textContent='Rejouer';$('encore').disabled=false;$('encore').style.opacity=1}
 async function sortir(){if(!salon)return;const c=salon.code;oublie();if($('direct').open)$('direct').close();if(DN.salon())DN.detache();appel('salon_quitter',{...cle(),p_salon:c}).catch(()=>{})}
 DN.sortie=()=>{if(salon&&DN.salon())sortir()};
@@ -561,7 +587,7 @@ function montre(){erreurD();vueDirect();document.querySelectorAll('dialog[open]'
 const erreurD=e=>{$('errd').textContent=e?MSG[e.message]||MSG.RESEAU:''};
 async function entre(f,corps){erreur();const vieux=salon?.code;try{const e=await appel(f,{...cle(),...corps});if(vieux&&vieux!==e.code)await sortir();veut=null;recu(e);if(e.etat!=='jeu')montre();battre()}catch(x){if(!$('salon').open)ouvre();erreur(x)}}
 async function relance(){if(!salon)return;try{recu(await appel('salon_lancer',{...cle(),p_salon:salon.code}));battre()}catch(x){erreurD(x);if($('fin').open)$('pfin').textContent=MSG[x.message]||MSG.RESEAU}}
-DN.revanche=relance;
+DN.revanche=relance;DN.vite=()=>battre();
 
 /* fenêtre de fin de partie */
 async function fin(){if(DN.salon()){finDirect();battre();envoyer().catch(()=>{});return}const z=$('finligne');z.replaceChildren();const t=DN.tirage(),info=txt('p',''),ol=document.createElement('ol');ol.className='rangs';z.append(info,ol);
@@ -575,7 +601,7 @@ if(URL_&&CLE&&!CLE.startsWith('sb_secret_')){
  DN.surFin=()=>{const c=compte(),t=DN.tirage();if(DN.nouvelleFin()){const a=attente().filter(x=>x.t!==t);a.push({t,o:c.o,p:c.p,c:c.c});ecrire('attente',a.slice(-30))}fin()};
  $('coupe').onclick=()=>{invite=null;ouvre()};$('bande').onclick=montre;
  $('creer').onclick=()=>entre('salon_creer',{});$('frejoindre').onsubmit=e=>{e.preventDefault();entre('salon_rejoindre',{p_salon:$('codeami').value})};
- $('dgo').onclick=relance;$('dferme').onclick=()=>{$('direct').close();if(salon)battre()};$('dquitte').onclick=sortir;
+ $('dgo').onclick=relance;$('dattends').onclick=()=>{depart.stop=true;vueDirect()};$('dferme').onclick=()=>{$('direct').close();if(salon)battre()};$('dquitte').onclick=sortir;
  $('dpartage').onclick=async()=>{const url=lienDefi('direct-'+salon.code),texte=`Rejoins ma partie de Dimanche nuageux, code ${salon.code} :`;if(navigator.share){try{await navigator.share({title:'Dimanche nuageux',text:texte,url});return}catch(e){if(e.name==='AbortError')return}}try{await navigator.clipboard.writeText(texte+' '+url);$('dpartage').textContent='Lien copié, colle-le dans un message'}catch{$('ddit').textContent=url}};
  addEventListener('visibilitychange',()=>{if(!document.hidden&&salon)battre()});
  for(const d of['direct','regles','salon'])$(d).addEventListener('close',()=>{if(salon)battre()});
